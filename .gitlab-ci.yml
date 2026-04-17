@@ -1,0 +1,42 @@
+stages:
+  - lint
+  - test
+  - build
+
+# Jobs pour le Backend Django
+lint-backend:
+  stage: lint
+  image: python:3.11
+  script:
+    - cd backend-django
+    - pip install flake8
+    - flake8 .
+
+test-backend:
+  stage: test
+  image: python:3.11
+  script:
+    - cd backend-django
+    - pip install -r requirements.txt
+    - python manage.py test
+
+# Jobs pour le Mobile React Native
+lint-mobile:
+  stage: lint
+  image: node:18
+  script:
+    - cd mobile-app
+    - npm install
+    - npm run lint
+
+# Job pour le Firmware ESP32 (Vérification compilation)
+check-firmware:
+  stage: build
+  image: python:3.11
+  script:
+    - pip install platformio
+    - cd firmware-esp32
+    - pio run
+  only:
+    changes:
+      - firmware-esp32/**/*
