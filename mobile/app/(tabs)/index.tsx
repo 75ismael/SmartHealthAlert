@@ -1,11 +1,26 @@
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, Image } from "react-native";
 
 export default function HomeScreen() {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>SmartHealthAlert</Text>
-      <Text style={styles.subtitle}>Surveillance médicale intelligente</Text>
-      <Text style={styles.text}>Application mobile en cours de développement</Text>
+      <Text style={styles.appTitle}>SmartHealthAlert</Text>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Monitoring vital</Text>
+
+        <Text style={styles.heart}>❤️</Text>
+
+        <Text style={styles.bpm}>78 BPM</Text>
+        <Text style={styles.label}>Rythme cardiaque</Text>
+
+        <Image
+          source={require("../../assets/images/ecg.png")}
+          style={styles.ecgImage}
+          resizeMode="contain"
+        />
+
+        <Text style={styles.status}>Signal stable</Text>
+      </View>
     </View>
   );
 }
@@ -13,26 +28,63 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#F4F7FB",
     justifyContent: "center",
     alignItems: "center",
-    padding: 24,
+    padding: 20,
   },
-  title: {
-    fontSize: 32,
+
+  appTitle: {
+    fontSize: 30,
     fontWeight: "bold",
     color: "#007AFF",
+    marginBottom: 30,
+  },
+
+  card: {
+    width: "100%",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 25,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+
+  cardTitle: {
+    fontSize: 22,
+    fontWeight: "700",
+    marginBottom: 20,
+  },
+
+  heart: {
+    fontSize: 42,
     marginBottom: 10,
   },
-  subtitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#222",
-    marginBottom: 8,
+
+  bpm: {
+    fontSize: 48,
+    fontWeight: "bold",
+    color: "#E63946",
   },
-  text: {
-    fontSize: 14,
+
+  label: {
+    fontSize: 16,
     color: "#666",
-    textAlign: "center",
+    marginBottom: 20,
+  },
+
+  ecgImage: {
+    width: 300,
+    height: 100,
+    marginBottom: 20,
+  },
+
+  status: {
+    fontSize: 16,
+    color: "#2A9D8F",
+    fontWeight: "600",
   },
 });
