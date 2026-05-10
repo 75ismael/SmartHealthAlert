@@ -3,23 +3,43 @@ import { View, Text, StyleSheet, Image } from "react-native";
 export default function HomeScreen() {
   return (
     <View style={styles.container}>
-      <Text style={styles.appTitle}>SmartHealthAlert</Text>
+      <Text style={styles.title}>Monitoring cardiaque</Text>
+      <Text style={styles.subtitle}>Vue d’ensemble de votre santé</Text>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Monitoring vital</Text>
+        <Text style={styles.cardLabel}>❤️ Fréquence cardiaque</Text>
 
-        <Text style={styles.heart}>❤️</Text>
+        <View style={styles.heartRow}>
+          <View>
+            <Text style={styles.bpm}>
+              78 <Text style={styles.bpmUnit}>BPM</Text>
+            </Text>
+            <Text style={styles.normal}>Normal ●</Text>
+            <Text style={styles.resting}>Reposant</Text>
+          </View>
 
-        <Text style={styles.bpm}>78 BPM</Text>
-        <Text style={styles.label}>Rythme cardiaque</Text>
+          <View style={styles.circle}>
+            <Text style={styles.bigHeart}>❤️</Text>
+          </View>
+        </View>
+
+        <View style={styles.infoBar}>
+          <Text style={styles.infoText}>ⓘ Fréquence cardiaque normale</Text>
+          <Text style={styles.infoValue}>60–100 BPM</Text>
+        </View>
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.ecgHeader}>
+          <Text style={styles.cardLabel}>〰️ ECG en temps réel</Text>
+          <Text style={styles.gain}>Gain: 10mm/mV</Text>
+        </View>
 
         <Image
           source={require("../../assets/images/ecg.png")}
           style={styles.ecgImage}
           resizeMode="contain"
         />
-
-        <Text style={styles.status}>Signal stable</Text>
       </View>
     </View>
   );
@@ -28,63 +48,120 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F4F7FB",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
+    backgroundColor: "#070B16",
+    padding: 24,
+    paddingTop: 70,
   },
 
-  appTitle: {
+  title: {
     fontSize: 30,
     fontWeight: "bold",
-    color: "#007AFF",
-    marginBottom: 30,
+    color: "#FFFFFF",
+  },
+
+  subtitle: {
+    fontSize: 18,
+    color: "#8F9BB3",
+    marginTop: 6,
+    marginBottom: 28,
   },
 
   card: {
-    width: "100%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 25,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 5,
-  },
-
-  cardTitle: {
-    fontSize: 22,
-    fontWeight: "700",
+    backgroundColor: "#111827",
+    borderRadius: 24,
+    padding: 22,
     marginBottom: 20,
+    borderWidth: 1,
+    borderColor: "#252C3A",
   },
 
-  heart: {
-    fontSize: 42,
-    marginBottom: 10,
+  cardLabel: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    marginBottom: 18,
+  },
+
+  heartRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
 
   bpm: {
-    fontSize: 48,
+    fontSize: 58,
     fontWeight: "bold",
-    color: "#E63946",
+    color: "#FFFFFF",
   },
 
-  label: {
-    fontSize: 16,
-    color: "#666",
-    marginBottom: 20,
+  bpmUnit: {
+    fontSize: 24,
+    fontWeight: "500",
+  },
+
+  normal: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#32D76E",
+    marginTop: 6,
+  },
+
+  resting: {
+    fontSize: 17,
+    color: "#8F9BB3",
+    marginTop: 8,
+  },
+
+  circle: {
+    width: 135,
+    height: 135,
+    borderRadius: 70,
+    borderWidth: 10,
+    borderColor: "#32D76E",
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#151B2A",
+  },
+
+  bigHeart: {
+    fontSize: 54,
+  },
+
+  infoBar: {
+    marginTop: 24,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#2A3344",
+    padding: 14,
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+
+  infoText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+  },
+
+  infoValue: {
+    color: "#32D76E",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+
+  ecgHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  gain: {
+    color: "#8F9BB3",
+    fontSize: 14,
   },
 
   ecgImage: {
-    width: 300,
-    height: 100,
-    marginBottom: 20,
-  },
-
-  status: {
-    fontSize: 16,
-    color: "#2A9D8F",
-    fontWeight: "600",
+    width: "100%",
+    height: 150,
+    marginTop: 10,
   },
 });
