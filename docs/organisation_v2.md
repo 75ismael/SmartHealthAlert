@@ -46,11 +46,11 @@ smarthealthalert/
 
 Chaque membre gère un **bloc fonctionnel complet** (du capteur/back jusqu'au frontend).
 
-| Membre | Modules (Slice Verticale) | Stack principale |
-|--------|----------------------|-------|
+| Membre     | Modules (Slice Verticale) | Stack principale |
+|------------|----------------------|-------|
 | **Ismael** | 🔐 **Auth & Core Hub** : Auth JWT Backend/Front + Setup BDD + Déploiement. | Django + React Native |
-| **Fall** | 🛰️ **IoT Data Flow** : Firmware ESP32 + Ingestion API + Statut capteur en temps réel. | ESP32 + Django API |
-| **Mohamed** | 🚨 **Alerts & Visualisation** : Système d'alertes + Push Notif + Historique & Charts. | Django + FCM + React Native |
+| **Fall**   | 🛰️ **IoT Data Flow** : Firmware ESP32 + Ingestion API + Statut capteur en temps réel. | ESP32 + Django API |
+| **Mahmat** | 🚨 **Alerts & Visualisation** : Système d'alertes + Push Notif + Historique & Charts. | Django + FCM + React Native |
 
 ---
 

@@ -1,0 +1,52 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{tikz}
+\usetikzlibrary{positioning, shapes.geometric}
+\begin{document}
+\begin{tikzpicture}[
+    node distance=1.5cm and 2cm,
+    entity/.style={draw, rectangle, minimum width=2.5cm, minimum height=1cm, fill=blue!10, text centered, font=\bfseries},
+    association/.style={draw, ellipse, minimum width=2.5cm, minimum height=1cm, fill=yellow!20, text centered},
+    relation/.style={thick, -}
+]
+
+% Center
+\node[entity] (patient) {PATIENT};
+
+% Right path
+\node[association, right=of patient] (posseder) {POSSÉDER};
+\node[entity, right=of posseder] (device) {DEVICE};
+\node[association, right=of device] (declencher) {DÉCLENCHER};
+\node[entity, right=of declencher] (alert) {ALERT};
+
+% Down path from Device
+\node[association, below=of device] (generer) {GÉNÉRER};
+\node[entity, below=of generer] (metric) {METRIC};
+
+% Left path
+\node[association, left=of patient] (avoir) {AVOIR};
+\node[entity, left=of avoir] (contact) {CONTACT};
+
+% Up path from Patient
+\node[association, above=of patient] (definir) {DÉFINIR};
+\node[entity, above=of definir] (threshold) {THRESHOLD};
+
+% Connections with Cardinalities
+\draw[relation] (patient) -- node[above] {0,N} (posseder);
+\draw[relation] (posseder) -- node[above] {1,1} (device);
+
+\draw[relation] (device) -- node[above] {0,N} (declencher);
+\draw[relation] (declencher) -- node[above] {1,1} (alert);
+
+\draw[relation] (device) -- node[left] {0,N} (generer);
+\draw[relation] (generer) -- node[left] {1,1} (metric);
+
+\draw[relation] (contact) -- node[above] {1,1} (avoir);
+\draw[relation] (avoir) -- node[above] {0,N} (patient);
+
+\draw[relation] (patient) -- node[left] {1,1} (definir);
+\draw[relation] (definir) -- node[left] {1,1} (threshold);
+
+\end{tikzpicture}
+\end{document}

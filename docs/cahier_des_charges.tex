@@ -1,0 +1,206 @@
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{pgfgantt}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{tabularx}
+\usepackage[table]{xcolor}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{1cm}
+ 
+    % \includegraphics[width=0.5\textwidth]{amu.jpg} \\ 
+    \vspace{1cm}
+    
+    \Huge \textbf{Cahier des Charges Fonctionnel et Technique} \\
+    \vspace{0.5cm}
+    \LARGE \textbf{Projet SmartHealthAlert} \\
+    \large Système IoT de Sécurité et de Télésurveillance Médicale \\
+    
+    \vspace{2.5cm}
+    
+    \begin{minipage}{0.45\textwidth}
+        \begin{flushleft} \large
+            \textbf{Chargé de Projet :}\\
+            MASSAT Jean-Luc
+        \end{flushleft}
+    \end{minipage}
+    \begin{minipage}{0.45\textwidth}
+        \begin{flushright} \large
+            \textbf{Équipe Technique :} \\
+            ISMAEL Ahamada Mmadi \\
+            FALL Mohamed \\
+            MAHAMAT NOUR Youssouf
+        \end{flushright}
+    \end{minipage}
+
+    \vfill
+    
+    \large
+    \textbf{Aix-Marseille Université (AMU)} \\
+    Licence Informatique \\
+    \textbf{6 Mai 2026 (Mise à jour v2.0)}
+    
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+
+\chapter{Présentation du projet et Contexte}
+
+\section{Contexte et Problématique}
+Le suivi et la sécurité des patients fragiles posent des défis sanitaires majeurs dans deux configurations clés : le maintien à domicile (où l'isolement augmente le temps de prise en charge lors d'accidents domestiques) et le milieu clinique ou hospitalier (où la surcharge chronique du personnel soignant ne permet pas une surveillance continue de toutes les chambres). Les anomalies cardiorespiratoires silencieuses (tachycardies, hypoxies) et les chutes inattendues peuvent entraîner des complications graves si l'intervention tarde. Les solutions actuelles sont souvent très coûteuses, intrusives (moniteurs lourds, caméras en chambre) ou exigent une action consciente du patient (bouton physique d'alarme).
+
+\section{Objectif du Projet}
+Le projet \textbf{SmartHealthAlert} a pour ambition de concevoir, développer et déployer un écosystème technologique \textit{Low-Cost} et autonome de télésurveillance médicale. L'objectif est de fournir un système capable de détecter passivement les anomalies vitales et les chutes, et d'alerter activement les soignants (clinique) ou les aidants familiaux (domicile) en temps réel.
+
+\section{Public Cible (Personas)}
+\begin{itemize}
+    \item \textbf{Utilisateur Primaire (Le Patient ou Résident Hospitalisé) :} Personne âgée, fragile ou en convalescence en chambre clinique. Il doit porter le bracelet sans avoir à interagir avec des interfaces complexes.
+    \item \textbf{Utilisateur Secondaire (L'Aidant / Le Personnel Soignant) :} Aidant de confiance à domicile ou soignant de garde dans un service hospitalier, nécessitant de suivre l'état clinique et de recevoir des alertes instantanées.
+    \item \textbf{Utilisateur Tertiaire (Professionnel de santé) :} Médecin hospitalier ou médecin traitant ayant besoin d'accéder à l'historique des constantes vitales pour adapter les traitements thérapeutiques.
+\end{itemize}
+
+
+\chapter{Spécifications Fonctionnelles Détaillées}
+
+Le système est divisé en trois pôles majeurs. Chaque pôle possède des responsabilités strictes.
+
+\section{Module Matériel (IoT - Bracelet ESP32)}
+Le bracelet est le composant de collecte de données.
+\begin{itemize}
+    \item \textbf{F-IOT-01 : Acquisition Cardiaque continue.} Le capteur MAX30102 doit mesurer la fréquence cardiaque (BPM) avec une marge d'erreur inférieure à 5\%.
+    \item \textbf{F-IOT-02 : Oxymétrie (SpO2).} Le capteur MAX30102 doit mesurer la saturation en oxygène dans le sang de manière continue.
+    \item \textbf{F-IOT-03 : Détection de Chute par seuil cinétique.} Le MPU6050 (accéléromètre/gyroscope) doit identifier les accélérations brutales suivies d'une immobilité, caractérisant une chute.
+    \item \textbf{F-IOT-04 : Bouton d'Urgence Manuel.} Un bouton poussoir physique permettant au patient de déclencher une alerte instantanée de niveau "CRITIQUE".
+    \item \textbf{F-IOT-05 : Communication Réseau.} Le microcontrôleur ESP32 doit se connecter au réseau Wi-Fi local et transmettre un payload JSON contenant les données vitales au serveur toutes les 5 minutes (ou instantanément en cas d'alerte).
+    \item \textbf{F-IOT-06 : Mode Basse Consommation (Deep Sleep).} Le bracelet doit optimiser sa batterie en se mettant en veille entre deux envois réguliers.
+\end{itemize}
+
+\section{Plateforme Serveur (Backend - Django \& DRF)}
+Le serveur est le "cerveau" analytique du système.
+\begin{itemize}
+    \item \textbf{F-BND-01 : Gestion des Profils Utilisateurs.} Création, modification et suppression des comptes Patients et Aidants avec un système d'authentification sécurisé (Token JWT).
+    \item \textbf{F-BND-02 : Stockage des séries temporelles.} Enregistrement horodaté de toutes les métriques reçues (BPM, SpO2) pour chaque appareil enregistré.
+    \item \textbf{F-BND-03 : Moteur de Règles et d'Alertes.} Logique métier analysant chaque nouvelle métrique. Si une valeur dépasse les seuils définis, le serveur génère une entrée d'Alerte avec un niveau de criticité (INFO, WARNING, CRITICAL).
+    \item \textbf{F-BND-04 : Configuration des Seuils de Tolérance.} Possibilité d'assigner à chaque patient des limites personnalisées (ex: BPM Min=50, Max=100, SpO2 Min=92\%).
+    \item \textbf{F-BND-05 : API RESTful Documentée.} Exposition des points d'accès (Endpoints) pour permettre à l'application mobile de consommer les données.
+    \item \textbf{F-BND-06 : Service de Notification Push.} Intégration avec Firebase (FCM) pour pousser les alertes critiques vers les smartphones des aidants.
+\end{itemize}
+
+\section{Application Mobile (Frontend - React Native)}
+L'application est le centre de contrôle pour les aidants et les médecins.
+\begin{itemize}
+    \item \textbf{F-MOB-01 : Authentification et Sécurité.} Écran de connexion sécurisé garantissant la confidentialité des données médicales.
+    \item \textbf{F-MOB-02 : Dashboard Temps Réel.} Écran d'accueil affichant le statut du bracelet (connecté, batterie) et la toute dernière mesure vitale.
+    \item \textbf{F-MOB-03 : Visualisation Analytique (Graphiques).} Interface permettant d'afficher des courbes d'évolution du rythme cardiaque et de l'oxygène sur les dernières 24 heures ou la semaine.
+    \item \textbf{F-MOB-04 : Réception des Alertes Push.} Affichage de bannières d'alerte rouge avec sonnerie prioritaire lorsque le serveur détecte une anomalie ou une chute.
+    \item \textbf{F-MOB-05 : Gestion du Carnet d'Urgence.} Interface (CRUD) pour ajouter, modifier ou supprimer les contacts d'urgence associés à un patient.
+    \item \textbf{F-MOB-06 : Paramétrage des Seuils.} Interface sécurisée pour modifier les seuils cardiaques tolérés déclenchant les alertes.
+\end{itemize}
+
+\section{Nature des Données Manipulées}
+Le système collecte, stocke et traite différents types de données :
+\begin{itemize}
+    \item \textbf{Données de Capteurs (Séries Temporelles) :} 
+    \begin{itemize}
+        \item \texttt{heart\_rate} : Rythme cardiaque exprimé en Battements Par Minute (BPM).
+        \item \texttt{spo2} : Saturation pulsée en oxygène exprimée en pourcentage (\%).
+        \item \texttt{timestamp} : Date et heure exactes de la mesure.
+    \end{itemize}
+    \item \textbf{Données d'Identité et Profils :}
+    \begin{itemize}
+        \item \texttt{Patient} : Informations médicales de base (âge, groupe sanguin, antécédents).
+        \item \texttt{Aidant / Médecin} : Identifiants de connexion, rôle, numéro de téléphone.
+    \end{itemize}
+    \item \textbf{Données d'Alertes et de Configuration :}
+    \begin{itemize}
+        \item \texttt{Alertes} : Type (Chute, Rythme anormal, SpO2 faible), sévérité (Info, Warning, Critical) et état de résolution.
+        \item \texttt{Seuils (Thresholds)} : Valeurs limites personnalisées définies par le médecin pour déclencher les alertes.
+    \end{itemize}
+\end{itemize}
+
+\section{Mécanisme d'Accès aux Données (Aidants et Médecins)}
+Pour garantir la confidentialité des données de santé, l'accès au système par les tiers (médecins, famille) est strictement encadré par le processus suivant :
+\begin{enumerate}
+    \item \textbf{Création de compte :} L'aidant ou le médecin s'inscrit sur l'application mobile et reçoit un profil Utilisateur (avec mot de passe haché).
+    \item \textbf{Appairage (Jumelage) :} Pour consulter les données d'un patient spécifique, l'utilisateur doit associer son compte au dispositif du patient en saisissant l'identifiant unique du bracelet (ex: Adresse MAC) ou en scannant un QR Code fourni avec le matériel.
+    \item \textbf{Autorisation Backend :} Le serveur Django vérifie l'association en base de données et délivre un jeton d'accès sécurisé (Token JWT) à l'application mobile.
+    \item \textbf{Consultation :} À chaque ouverture de l'application, l'API REST utilise ce jeton pour autoriser l'affichage du Dashboard et des graphiques d'historique exclusifs à ce patient, bloquant toute autre requête non autorisée.
+\end{enumerate}
+
+\section{Scénarios d'Usage (Parcours Utilisateur)}
+Pour comprendre comment les fonctionnalités interagissent les unes avec les autres, voici les parcours typiques (Use Cases) étape par étape.
+
+\subsection*{Scénario 1 : Initialisation par le Médecin}
+\begin{enumerate}
+    \item Le médecin télécharge l'application mobile et \textbf{s'authentifie} avec son compte sécurisé (\textit{F-MOB-01}).
+    \item Il crée le \textbf{profil du patient} dans le système (\textit{F-BND-01}).
+    \item Il associe l'identifiant unique (Adresse MAC) du \textbf{bracelet IoT} au profil de ce patient.
+    \item Il \textbf{configure les seuils de tolérance} cardiaques et respiratoires adaptés à la pathologie du patient (\textit{F-MOB-06} / \textit{F-BND-04}).
+    \item Il \textbf{ajoute les numéros de téléphone} des contacts d'urgence de la famille (\textit{F-MOB-05}).
+\end{enumerate}
+
+\subsection*{Scénario 2 : Le Patient subit une anomalie de santé (ex: Tachycardie)}
+\begin{enumerate}
+    \item Le patient porte le bracelet. Le bracelet \textbf{mesure} en continu et \textbf{transmet} les données (\textit{F-IOT-01} / \textit{F-IOT-05}).
+    \item Le serveur reçoit les données et les \textbf{stocke} dans l'historique (\textit{F-BND-02}).
+    \item Le \textbf{moteur de règles} du serveur détecte que le rythme cardiaque dépasse le seuil maximum configuré par le médecin au Scénario 1 (\textit{F-BND-03}).
+    \item Le serveur génère une \textbf{alerte critique} et l'envoie via Firebase (\textit{F-BND-06}).
+    \item Le téléphone de l'aidant \textbf{reçoit la notification Push} avec une sonnerie prioritaire (\textit{F-MOB-04}).
+    \item L'aidant ouvre l'application, consulte le \textbf{Dashboard} pour voir les constantes exactes en temps réel (\textit{F-MOB-02}), et décide d'appeler les secours.
+\end{enumerate}
+
+\subsection*{Scénario 3 : Le Patient fait une chute brutale}
+\begin{enumerate}
+    \item Le patient trébuche et tombe. L'accéléromètre du bracelet \textbf{détecte le choc cinétique} (\textit{F-IOT-03}).
+    \item Le bracelet IoT envoie \textbf{instantanément} un signal de détresse "CHUTE" au serveur, sans attendre le délai habituel des 5 minutes (\textit{F-IOT-05}).
+    \item (Si le Wi-Fi est coupé, le bracelet déclenche son \textbf{buzzer local} pour alerter les personnes physiquement proches - \textit{ENF-05}).
+    \item Le serveur notifie immédiatement tous les \textbf{contacts d'urgence} enregistrés.
+\end{enumerate}
+
+
+\chapter{Exigences Non-Fonctionnelles (Qualité \& Contraintes)}
+
+\begin{itemize}
+    \item \textbf{ENF-01 : Temps de Réponse (Latence).} Lors d'une chute ou d'un appui sur le bouton SOS, l'alerte doit s'afficher sur le téléphone de l'aidant en moins de \textbf{5 secondes}.
+    \item \textbf{ENF-02 : Autonomie Matérielle.} Le dispositif IoT doit garantir une autonomie d'au moins \textbf{24 heures} avant recharge.
+    \item \textbf{ENF-03 : Confidentialité (RGPD).} Les mots de passe doivent être hachés (Argon2 ou PBKDF2), et aucune donnée de santé ne doit être transmise en clair (utilisation de HTTPS).
+    \item \textbf{ENF-04 : Ergonomie UI/UX.} L'application mobile doit proposer une interface intuitive, avec des contrastes élevés pour être lisible par tous.
+    \item \textbf{ENF-05 : Tolérance aux Pannes.} En cas de perte de Wi-Fi, l'ESP32 doit déclencher un buzzer local pour alerter l'entourage direct.
+\end{itemize}
+
+
+\chapter{Architecture Technique}
+
+\begin{itemize}
+    \item \textbf{Hardware (IoT) :} Microcontrôleur ESP32, Capteur MAX30102, Module MPU6050, Bouton poussoir, Buzzer, Batterie LiPo. Langage : C++ (Arduino IDE).
+    \item \textbf{Backend :} Python 3, Framework Django, Django REST Framework (DRF). Base de données : SQLite (développement) puis PostgreSQL (Production).
+    \item \textbf{Frontend Mobile :} Framework React Native (Expo), TypeScript, Axios pour les requêtes HTTP, bibliothèques de chartes graphiques.
+    \item \textbf{Infrastructure Cloud :} Hébergement prévu sur VPS, Notifications via Google Firebase.
+\end{itemize}
+
+
+
+
+\end{document}

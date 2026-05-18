@@ -1,12 +1,15 @@
-# SmartHealthAlert 🏥
+# 🏥 SmartHealthAlert
 
-Système intelligent d'alerte de santé connectée. Ce projet permet de surveiller en temps réel les constantes vitales (BPM, Température) via un boîtier ESP32, de les stocker sur un serveur Django et de les visualiser sur une application mobile React Native avec un système d'alerte.
+> Système IoT de détection de chute et surveillance cardiaque (TinyML).
 
-## 📖 Sommaire
-1. [Architecture du Système](docs/architecture.md)
-2. [Matériel & Câblage](docs/hardware.md)
-3. [User Stories & Fonctionnalités](docs/user_stories.md)
-4. [Suivi des Tâches](file:///Users/ismaelahamada/.gemini/antigravity/brain/aa40c684-a5cb-43a1-ba27-46f5c24e8cbb/task.md)
+Projet réalisé en 6 semaines par une équipe de 3 développeurs, sous la supervision de Masa (Jean-Luc).
+
+## 🔗 Liens Rapides
+- [📅 Organisation & Planning V3 (3 Membres)](docs/organisation_v3.md)
+- [📖 Cahier des Charges](docs/cahier_des_charges.md)
+- [🏗️ Architecture](docs/architecture.md)
+4. [🛠️ Matériel & Câblage](docs/hardware.md)
+5. [📋 User Stories & Fonctionnalités](docs/user_stories.md)
 
 ## 🏗️ Structure du Projet
 *   `firmware-esp32/` : Code source C++/Arduino pour le microcontrôleur.

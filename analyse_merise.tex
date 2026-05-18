@@ -1,0 +1,208 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{ulem} % Pour souligner les clés primaires
+\usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{positioning, shapes.geometric}
+
+\title{Analyse de la Base de Données (Méthode MERISE) \\ \large Projet : SmartHealthAlert}
+\author{Équipe de Développement}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+Ce document présente l'analyse détaillée de la base de données du système \textit{SmartHealthAlert} en suivant rigoureusement la méthode MERISE étudiée en cours.
+
+\section{Dictionnaire des Données}
+
+L'inventaire complet des données mémorisables par le système, épuré des redondances et synonymes, est présenté dans le tableau suivant :
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{|>{\ttfamily}l|X|c|p{4.5cm}|}
+\hline
+\normalfont\textbf{Nom} & \textbf{Signification} & \textbf{Type} & \textbf{Propriété / Contrainte} \\
+\hline
+id\_utilisateur & Identifiant unique de l'utilisateur & Élém. & Clé primaire \\ \hline
+username & Nom d'utilisateur (login) & Élém. & Unique, Non nul \\ \hline
+password & Mot de passe (haché) & Élém. & Non nul \\ \hline
+role & Rôle dans l'application & Élém. & \{PATIENT, CAREGIVER\} \\ \hline
+phone\_number & Numéro de téléphone portable & Élém. & Optionnel \\ \hline
+date\_of\_birth & Date de naissance du patient & Élém. & Format Date \\ \hline
+blood\_type & Groupe sanguin & Élém. & Ex: A+, O- \\ \hline
+room\_number & Numéro de chambre (clinique) & Élém. & Optionnel (ex: 302) \\ \hline
+bed\_number & Numéro de lit (clinique) & Élém. & Optionnel (ex: B) \\ \hline
+device\_id & Adresse MAC unique (ESP32) & Élém. & Unique, Non nul \\ \hline
+status & État de connexion du bracelet & Élém. & \{ONLINE, OFFLINE\} \\ \hline
+heart\_rate & Mesure du rythme cardiaque & Élém. & $> 0$ (BPM) \\ \hline
+spo2 & Mesure du taux d'oxygène & Élém. & Entre 0 et 100 (\%) \\ \hline
+timestamp & Date et heure de la mesure & Élém. & Non nul \\ \hline
+alert\_type & Type d'anomalie détectée & Élém. & \{FALL, HIGH\_HR, ...\} \\ \hline
+severity & Gravité de l'alerte & Élém. & \{INFO, WARNING, CRITICAL\} \\ \hline
+min\_heart\_rate & Seuil minimum cardiaque & Élém. & $> 0$ \\ \hline
+max\_heart\_rate & Seuil maximum cardiaque & Élém. & $>$ min\_heart\_rate \\ \hline
+name\_contact & Nom du contact d'urgence & Élém. & Non nul \\ \hline
+relationship & Lien de parenté du contact & Élém. & Ex: Fille, Médecin \\ \hline
+\end{tabularx}
+\caption{Dictionnaire des données du système SmartHealthAlert}
+\label{tab:dico_donnees}
+\end{table}
+
+\section{Règles de Gestion}
+
+L'étude des fonctionnalités nécessaires a permis de déterminer les règles de gestion suivantes, qui encadrent la construction de notre base de données :
+
+\begin{itemize}
+    \item \textbf{RG1 :} Un utilisateur de type \texttt{PATIENT} peut posséder zéro ou plusieurs bracelets (appareils IoT) connectés.
+    \item \textbf{RG2 :} Un bracelet (\texttt{DEVICE}) appartient à un et un seul patient.
+    \item \textbf{RG3 :} Un bracelet génère en continu des données de santé (\texttt{HEALTH\_METRIC}). Une donnée de santé provient d'un et un seul bracelet.
+    \item \textbf{RG4 :} Un bracelet déclenche des alertes (\texttt{ALERT}) si les constantes vitales dépassent les seuils de sécurité. Une alerte est toujours liée à un et un seul bracelet.
+    \item \textbf{RG5 :} Un patient définit des seuils de tolérance (\texttt{THRESHOLD\_CONFIG}) qui lui sont propres et uniques (un seul profil de seuil par patient).
+    \item \textbf{RG6 :} Un patient peut enregistrer zéro, un ou plusieurs contacts d'urgence (\texttt{EMERGENCY\_CONTACT}). Un contact d'urgence est toujours rattaché à un seul patient.
+\end{itemize}
+
+\section{Modèle Conceptuel des Données (MCD)}
+
+À partir des règles de gestion, nous déduisons le Modèle Conceptuel des Données permettant d'exprimer graphiquement ces contraintes d'intégrité. 
+
+\begin{figure}[h!]
+    \centering
+    \resizebox{\textwidth}{!}{%
+    \begin{tikzpicture}[
+        node distance=1.5cm and 2cm,
+        entity/.style={draw, rectangle, fill=blue!10, inner sep=0pt},
+        association/.style={draw, ellipse, minimum width=2.5cm, minimum height=1cm, fill=yellow!20, text centered, font=\bfseries},
+        relation/.style={thick, -}
+    ]
+
+    % Entités et associations
+    \node[entity] (patient) {
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{c}
+        \textbf{PATIENT} \\ \hline
+        \uline{id\_patient} \\
+        username \\
+        role \\
+        date\_of\_birth \\
+        blood\_type \\
+        phone\_number \\
+        room\_number \\
+        bed\_number
+        \end{tabular}
+    };
+    
+    \node[association, right=of patient] (posseder) {POSSÉDER};
+    
+    \node[entity, right=of posseder] (device) {
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{c}
+        \textbf{DEVICE} \\ \hline
+        \uline{id\_device} \\
+        mac\_address \\
+        status
+        \end{tabular}
+    };
+    
+    \node[association, right=of device] (declencher) {DÉCLENCHER};
+    
+    \node[entity, right=of declencher] (alert) {
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{c}
+        \textbf{ALERT} \\ \hline
+        \uline{id\_alert} \\
+        alert\_type \\
+        severity \\
+        description \\
+        is\_resolved
+        \end{tabular}
+    };
+
+    \node[association, below=1.5cm of device] (generer) {GÉNÉRER};
+    
+    \node[entity, below=1.5cm of generer] (metric) {
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{c}
+        \textbf{METRIC} \\ \hline
+        \uline{id\_metric} \\
+        heart\_rate \\
+        spo2 \\
+        timestamp
+        \end{tabular}
+    };
+
+    \node[association, left=of patient] (avoir) {AVOIR};
+    
+    \node[entity, left=of avoir] (contact) {
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{c}
+        \textbf{CONTACT} \\ \hline
+        \uline{id\_contact} \\
+        name \\
+        phone \\
+        relationship
+        \end{tabular}
+    };
+
+    \node[association, above=1.5cm of patient] (definir) {DÉFINIR};
+    
+    \node[entity, above=1.5cm of definir] (threshold) {
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{c}
+        \textbf{THRESHOLD} \\ \hline
+        \uline{id\_threshold} \\
+        min\_heart\_rate \\
+        max\_heart\_rate \\
+        min\_spo2
+        \end{tabular}
+    };
+
+    % Liaisons et cardinalités
+    \draw[relation] (patient) -- node[above] {0,N} (posseder);
+    \draw[relation] (posseder) -- node[above] {1,1} (device);
+
+    \draw[relation] (device) -- node[above] {0,N} (declencher);
+    \draw[relation] (declencher) -- node[above] {1,1} (alert);
+
+    \draw[relation] (device) -- node[left] {0,N} (generer);
+    \draw[relation] (generer) -- node[left] {1,1} (metric);
+
+    \draw[relation] (contact) -- node[above] {1,1} (avoir);
+    \draw[relation] (avoir) -- node[above] {0,N} (patient);
+
+    \draw[relation] (patient) -- node[left] {1,1} (definir);
+    \draw[relation] (definir) -- node[left] {1,1} (threshold);
+
+    \end{tikzpicture}%
+    }
+    \caption{Modèle Conceptuel des Données (MCD)}
+    \label{fig:mcd}
+\end{figure}
+
+\section{Modèle Logique des Données (MLD) / Modèle Relationnel}
+
+En appliquant les règles de traduction directe du MCD vers le modèle relationnel (les identifiants deviennent des clés primaires, et les associations 1:N génèrent des clés étrangères), nous obtenons les relations suivantes :
+
+\vspace{0.5cm}
+
+\begin{itemize}
+    \item \textbf{Profil\_Patient} (\uline{id\_patient}, username, role, date\_of\_birth, blood\_type, phone\_number, room\_number, bed\_number)
+    \item \textbf{Bracelet} (\uline{id\_device}, mac\_address, status, \#id\_patient)
+    \item \textbf{Mesure\_Sante} (\uline{id\_metric}, heart\_rate, spo2, timestamp, \#id\_device)
+    \item \textbf{Alerte} (\uline{id\_alert}, alert\_type, severity, description, is\_resolved, \#id\_device)
+    \item \textbf{Contact\_Urgence} (\uline{id\_contact}, name, phone, relationship, \#id\_patient)
+    \item \textbf{Configuration\_Seuil} (\uline{id\_threshold}, min\_heart\_rate, max\_heart\_rate, min\_spo2, \#id\_patient)
+\end{itemize}
+
+\vspace{0.5cm}
+\textit{Légende :} Les clés primaires sont \uline{soulignées}. Les clés étrangères sont précédées du symbole \#.
+
+\end{document}

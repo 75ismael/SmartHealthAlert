@@ -1,37 +1,35 @@
-# Mac
+# =========================
+# macOS
+# =========================
 .DS_Store
 
-# Arduino/ESP32
+# =========================
+# Arduino / ESP32
+# =========================
 build/
 bin/
 
-# React Native 
+# =========================
+# React Native / Expo
+# =========================
 node_modules/
 .expo/
 npm-debug.log*
 
+# =========================
+# LaTeX
+# =========================
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
 
-# Django
+# =========================
+# Django / Python
+# =========================
 __pycache__/
 *.pyc
 db.sqlite3
 .env
-v機能/
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+venv/

@@ -41,6 +41,7 @@ sequenceDiagram
     B-->>M: Envoi historique pour diagnostic
 ```
 
+
 ## 3. Contrat d'Interface (JSON)
 
 ### Envoi de donnée (ESP32 -> Backend)
