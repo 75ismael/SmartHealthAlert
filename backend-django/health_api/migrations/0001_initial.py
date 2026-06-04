@@ -13,92 +13,356 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ('auth', '0012_alter_user_first_name_max_length'),
+        ("auth", "0012_alter_user_first_name_max_length"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Device',
+            name="Device",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('mac_address', models.CharField(help_text="Adresse MAC unique de l'ESP32", max_length=17, unique=True)),
-                ('status', models.CharField(choices=[('ONLINE', 'En ligne'), ('OFFLINE', 'Hors ligne')], default='OFFLINE', max_length=10)),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "mac_address",
+                    models.CharField(
+                        help_text="Adresse MAC unique de l'ESP32",
+                        max_length=17,
+                        unique=True,
+                    ),
+                ),
+                (
+                    "status",
+                    models.CharField(
+                        choices=[("ONLINE", "En ligne"), ("OFFLINE", "Hors ligne")],
+                        default="OFFLINE",
+                        max_length=10,
+                    ),
+                ),
             ],
         ),
         migrations.CreateModel(
-            name='CustomUser',
+            name="CustomUser",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('password', models.CharField(max_length=128, verbose_name='password')),
-                ('last_login', models.DateTimeField(blank=True, null=True, verbose_name='last login')),
-                ('is_superuser', models.BooleanField(default=False, help_text='Designates that this user has all permissions without explicitly assigning them.', verbose_name='superuser status')),
-                ('username', models.CharField(error_messages={'unique': 'A user with that username already exists.'}, help_text='Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.', max_length=150, unique=True, validators=[django.contrib.auth.validators.UnicodeUsernameValidator()], verbose_name='username')),
-                ('first_name', models.CharField(blank=True, max_length=150, verbose_name='first name')),
-                ('last_name', models.CharField(blank=True, max_length=150, verbose_name='last name')),
-                ('is_staff', models.BooleanField(default=False, help_text='Designates whether the user can log into this admin site.', verbose_name='staff status')),
-                ('is_active', models.BooleanField(default=True, help_text='Designates whether this user should be treated as active. Unselect this instead of deleting accounts.', verbose_name='active')),
-                ('date_joined', models.DateTimeField(default=django.utils.timezone.now, verbose_name='date joined')),
-                ('user_type', models.CharField(choices=[('MEDECIN', 'Médecin / Professionnel de santé'), ('AIDANT', 'Aidant familial / Proche')], default='AIDANT', max_length=15)),
-                ('phone_user', models.CharField(max_length=20, verbose_name="Téléphone de l'encadrant")),
-                ('email', models.EmailField(help_text="Utilisée pour l'envoi des alertes critiques et des rapports de santé", max_length=254, unique=True, verbose_name='Adresse mail pour notifications')),
-                ('groups', models.ManyToManyField(blank=True, help_text='The groups this user belongs to. A user will get all permissions granted to each of their groups.', related_name='user_set', related_query_name='user', to='auth.group', verbose_name='groups')),
-                ('user_permissions', models.ManyToManyField(blank=True, help_text='Specific permissions for this user.', related_name='user_set', related_query_name='user', to='auth.permission', verbose_name='user permissions')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("password", models.CharField(max_length=128, verbose_name="password")),
+                (
+                    "last_login",
+                    models.DateTimeField(
+                        blank=True, null=True, verbose_name="last login"
+                    ),
+                ),
+                (
+                    "is_superuser",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Designates that this user has all permissions without explicitly assigning them.",
+                        verbose_name="superuser status",
+                    ),
+                ),
+                (
+                    "username",
+                    models.CharField(
+                        error_messages={
+                            "unique": "A user with that username already exists."
+                        },
+                        help_text="Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+                        max_length=150,
+                        unique=True,
+                        validators=[
+                            django.contrib.auth.validators.UnicodeUsernameValidator()
+                        ],
+                        verbose_name="username",
+                    ),
+                ),
+                (
+                    "first_name",
+                    models.CharField(
+                        blank=True, max_length=150, verbose_name="first name"
+                    ),
+                ),
+                (
+                    "last_name",
+                    models.CharField(
+                        blank=True, max_length=150, verbose_name="last name"
+                    ),
+                ),
+                (
+                    "is_staff",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Designates whether the user can log into this admin site.",
+                        verbose_name="staff status",
+                    ),
+                ),
+                (
+                    "is_active",
+                    models.BooleanField(
+                        default=True,
+                        help_text="Designates whether this user should be treated as active. Unselect this instead of deleting accounts.",
+                        verbose_name="active",
+                    ),
+                ),
+                (
+                    "date_joined",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="date joined"
+                    ),
+                ),
+                (
+                    "user_type",
+                    models.CharField(
+                        choices=[
+                            ("MEDECIN", "Médecin / Professionnel de santé"),
+                            ("AIDANT", "Aidant familial / Proche"),
+                        ],
+                        default="AIDANT",
+                        max_length=15,
+                    ),
+                ),
+                (
+                    "phone_user",
+                    models.CharField(
+                        max_length=20, verbose_name="Téléphone de l'encadrant"
+                    ),
+                ),
+                (
+                    "email",
+                    models.EmailField(
+                        help_text="Utilisée pour l'envoi des alertes critiques et des rapports de santé",
+                        max_length=254,
+                        unique=True,
+                        verbose_name="Adresse mail pour notifications",
+                    ),
+                ),
+                (
+                    "groups",
+                    models.ManyToManyField(
+                        blank=True,
+                        help_text="The groups this user belongs to. A user will get all permissions granted to each of their groups.",
+                        related_name="user_set",
+                        related_query_name="user",
+                        to="auth.group",
+                        verbose_name="groups",
+                    ),
+                ),
+                (
+                    "user_permissions",
+                    models.ManyToManyField(
+                        blank=True,
+                        help_text="Specific permissions for this user.",
+                        related_name="user_set",
+                        related_query_name="user",
+                        to="auth.permission",
+                        verbose_name="user permissions",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'user',
-                'verbose_name_plural': 'users',
-                'abstract': False,
+                "verbose_name": "user",
+                "verbose_name_plural": "users",
+                "abstract": False,
             },
             managers=[
-                ('objects', django.contrib.auth.models.UserManager()),
+                ("objects", django.contrib.auth.models.UserManager()),
             ],
         ),
         migrations.CreateModel(
-            name='Patient',
+            name="Patient",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('firstname', models.CharField(max_length=100, verbose_name='Prénom')),
-                ('lastname', models.CharField(max_length=100, verbose_name='Nom')),
-                ('birth', models.DateField(verbose_name='Date de naissance')),
-                ('blood_type', models.CharField(blank=True, max_length=5, verbose_name='Groupe Sanguin')),
-                ('device', models.OneToOneField(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='patient_linked', to='health_api.device')),
-                ('supervisors', models.ManyToManyField(related_name='patients_supervised', to=settings.AUTH_USER_MODEL, verbose_name='Encadrants affectés')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("firstname", models.CharField(max_length=100, verbose_name="Prénom")),
+                ("lastname", models.CharField(max_length=100, verbose_name="Nom")),
+                ("birth", models.DateField(verbose_name="Date de naissance")),
+                (
+                    "blood_type",
+                    models.CharField(
+                        blank=True, max_length=5, verbose_name="Groupe Sanguin"
+                    ),
+                ),
+                (
+                    "device",
+                    models.OneToOneField(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="patient_linked",
+                        to="health_api.device",
+                    ),
+                ),
+                (
+                    "supervisors",
+                    models.ManyToManyField(
+                        related_name="patients_supervised",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="Encadrants affectés",
+                    ),
+                ),
             ],
         ),
         migrations.CreateModel(
-            name='Metric',
+            name="Metric",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('heart_rate', models.FloatField(verbose_name='Rythme cardiaque (BPM)')),
-                ('spo2', models.FloatField(verbose_name='Saturation Oxygène (SpO2)')),
-                ('timestamp', models.DateTimeField(auto_now_add=True)),
-                ('device', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='metrics', to='health_api.device')),
-                ('patient', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='metrics', to='health_api.patient')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "heart_rate",
+                    models.FloatField(verbose_name="Rythme cardiaque (BPM)"),
+                ),
+                ("spo2", models.FloatField(verbose_name="Saturation Oxygène (SpO2)")),
+                ("timestamp", models.DateTimeField(auto_now_add=True)),
+                (
+                    "device",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="metrics",
+                        to="health_api.device",
+                    ),
+                ),
+                (
+                    "patient",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="metrics",
+                        to="health_api.patient",
+                    ),
+                ),
             ],
             options={
-                'ordering': ['-timestamp'],
+                "ordering": ["-timestamp"],
             },
         ),
         migrations.CreateModel(
-            name='Alert',
+            name="Alert",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('alert_type', models.CharField(choices=[('CHUTE', 'Chute Détectée (TinyML)'), ('SOS', 'Bouton Urgence Prescrit'), ('TACHYCARDIE', 'Seuil Rythme Cardiaque Haut Dépassé'), ('BRADYCARDIE', 'Seuil Rythme Cardiaque Bas Dépassé'), ('HYPOXIE', 'Saturation Oxygène Insuffisante')], max_length=20)),
-                ('severity', models.CharField(choices=[('INFO', 'Information'), ('WARNING', 'Avertissement'), ('CRITICAL', 'Urgence Critique')], default='WARNING', max_length=15)),
-                ('status_alert', models.CharField(choices=[('LEVEE', 'Alerte Émise / Non vue'), ('EN_COURS', 'Prise en charge validée'), ('RESOLUE', 'Incident Clôturé')], default='LEVEE', max_length=15)),
-                ('timestamp', models.DateTimeField(auto_now_add=True)),
-                ('notified_user', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='alerts_received', to=settings.AUTH_USER_MODEL)),
-                ('patient', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='alerts', to='health_api.patient')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "alert_type",
+                    models.CharField(
+                        choices=[
+                            ("CHUTE", "Chute Détectée (TinyML)"),
+                            ("SOS", "Bouton Urgence Prescrit"),
+                            ("TACHYCARDIE", "Seuil Rythme Cardiaque Haut Dépassé"),
+                            ("BRADYCARDIE", "Seuil Rythme Cardiaque Bas Dépassé"),
+                            ("HYPOXIE", "Saturation Oxygène Insuffisante"),
+                        ],
+                        max_length=20,
+                    ),
+                ),
+                (
+                    "severity",
+                    models.CharField(
+                        choices=[
+                            ("INFO", "Information"),
+                            ("WARNING", "Avertissement"),
+                            ("CRITICAL", "Urgence Critique"),
+                        ],
+                        default="WARNING",
+                        max_length=15,
+                    ),
+                ),
+                (
+                    "status_alert",
+                    models.CharField(
+                        choices=[
+                            ("LEVEE", "Alerte Émise / Non vue"),
+                            ("EN_COURS", "Prise en charge validée"),
+                            ("RESOLUE", "Incident Clôturé"),
+                        ],
+                        default="LEVEE",
+                        max_length=15,
+                    ),
+                ),
+                ("timestamp", models.DateTimeField(auto_now_add=True)),
+                (
+                    "notified_user",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="alerts_received",
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
+                (
+                    "patient",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="alerts",
+                        to="health_api.patient",
+                    ),
+                ),
             ],
         ),
         migrations.CreateModel(
-            name='Threshold',
+            name="Threshold",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('min_heart_rate', models.IntegerField(default=50, help_text='BPM minimal')),
-                ('max_heart_rate', models.IntegerField(default=120, help_text='BPM maximal')),
-                ('min_spo2', models.IntegerField(default=92, help_text='Pourcentage SpO2 minimal critique')),
-                ('patient', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='threshold', to='health_api.patient')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "min_heart_rate",
+                    models.IntegerField(default=50, help_text="BPM minimal"),
+                ),
+                (
+                    "max_heart_rate",
+                    models.IntegerField(default=120, help_text="BPM maximal"),
+                ),
+                (
+                    "min_spo2",
+                    models.IntegerField(
+                        default=92, help_text="Pourcentage SpO2 minimal critique"
+                    ),
+                ),
+                (
+                    "patient",
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="threshold",
+                        to="health_api.patient",
+                    ),
+                ),
             ],
         ),
     ]
