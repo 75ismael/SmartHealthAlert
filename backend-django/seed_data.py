@@ -11,6 +11,7 @@ django.setup()
 from django.contrib.auth.models import User
 from health_api.models import Profile, Device, HealthMetric, Alert, ThresholdConfig
 
+
 def create_sample_data():
     # 1. Create a Superuser
     if not User.objects.filter(username='admin').exists():
@@ -19,15 +20,26 @@ def create_sample_data():
 
     # 2. Create a Patient
     if not User.objects.filter(username='patient1').exists():
-        u = User.objects.create_user('patient1', password='password123', first_name='Jean', last_name='Dupont')
-        p = Profile.objects.create(user=u, role='PATIENT', phone_number='0601020304', blood_type='A+')
-        ThresholdConfig.objects.create(patient=p, min_heart_rate=60, max_heart_rate=100)
+        u = User.objects.create_user(
+            'patient1', password='password123',
+            first_name='Jean', last_name='Dupont'
+        )
+        p = Profile.objects.create(
+            user=u, role='PATIENT',
+            phone_number='0601020304', blood_type='A+'
+        )
+        ThresholdConfig.objects.create(
+            patient=p, min_heart_rate=60, max_heart_rate=100
+        )
         print("Patient 'patient1' created")
     else:
         p = Profile.objects.get(user__username='patient1')
 
     # 3. Create a Device
-    d, created = Device.objects.get_or_create(device_id='AA:BB:CC:DD:EE:FF', defaults={'patient': p, 'status': 'ONLINE'})
+    d, created = Device.objects.get_or_create(
+        device_id='AA:BB:CC:DD:EE:FF',
+        defaults={'patient': p, 'status': 'ONLINE'}
+    )
     if created:
         print("Device created")
 
@@ -38,7 +50,7 @@ def create_sample_data():
             device=d,
             heart_rate=random.randint(65, 95),
             spo2=random.uniform(97.0, 99.5),
-            timestamp=now - timedelta(minutes=i*5)
+            timestamp=now - timedelta(minutes=i * 5)
         )
     print("20 health metrics created")
 
@@ -51,6 +63,7 @@ def create_sample_data():
         is_resolved=False
     )
     print("Sample alert created")
+
 
 if __name__ == '__main__':
     create_sample_data()
