@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
-from health_api.models import HealthMetric, Alert
+from health_api.models import HealthMetric
 from datetime import timedelta
 
 

@@ -2,14 +2,14 @@ import os
 import django
 import random
 from datetime import timedelta
+
 from django.utils import timezone
+from django.contrib.auth.models import User
+from health_api.models import Alert, Device, HealthMetric, Profile, ThresholdConfig
 
 # Set up Django environment
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'smarthealth_backend.settings')
 django.setup()
-
-from django.contrib.auth.models import User
-from health_api.models import Profile, Device, HealthMetric, Alert, ThresholdConfig
 
 
 def create_sample_data():
