@@ -1,17 +1,16 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import (
-    ProfileViewSet, DeviceViewSet, HealthMetricViewSet, 
-    AlertViewSet, EmergencyContactViewSet, ThresholdConfigViewSet
+    DeviceViewSet, PatientViewSet, ThresholdViewSet,
+    MetricViewSet, AlertViewSet
 )
 
 router = DefaultRouter()
-router.register(r'profiles', ProfileViewSet)
-router.register(r'devices', DeviceViewSet)
-router.register(r'metrics', HealthMetricViewSet)
-router.register(r'alerts', AlertViewSet)
-router.register(r'contacts', EmergencyContactViewSet)
-router.register(r'thresholds', ThresholdConfigViewSet)
+router.register(r'devices', DeviceViewSet, basename='device')
+router.register(r'patients', PatientViewSet, basename='patient')
+router.register(r'thresholds', ThresholdViewSet, basename='threshold')
+router.register(r'metrics', MetricViewSet, basename='metric')
+router.register(r'alerts', AlertViewSet, basename='alert')
 
 urlpatterns = [
     path('', include(router.urls)),
