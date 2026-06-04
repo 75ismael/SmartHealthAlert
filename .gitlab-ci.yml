@@ -29,7 +29,7 @@ lint-mobile:
     - npm install
     - npm run lint
 
-# Job pour le Firmware ESP32 (Vérification compilation)
+# Job pour le Firmware ESP32
 check-firmware:
   stage: build
   image: python:3.11
