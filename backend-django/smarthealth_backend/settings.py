@@ -115,7 +115,8 @@ REST_FRAMEWORK = {
 }
 
 # Configuration du modèle utilisateur personnalisé pour SmartHealthAlert
-AUTH_USER_MODEL = "health_api.CustomUser"
+AUTH_USER_MODEL = "health_api.User"
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
