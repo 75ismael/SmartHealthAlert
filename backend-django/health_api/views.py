@@ -1,9 +1,8 @@
 from rest_framework import viewsets, permissions
-from .models import Device, Patient, Threshold, Metric, Alert
+from .models import Device, Patient, Metric, Alert
 from .serializers import (
     DeviceSerializer,
     PatientSerializer,
-    ThresholdSerializer,
     MetricSerializer,
     AlertSerializer,
 )
@@ -38,18 +37,6 @@ class PatientViewSet(viewsets.ModelViewSet):
         patient = serializer.save()
         patient.supervisors.add(self.request.user)
 
-
-class ThresholdViewSet(viewsets.ModelViewSet):
-    """
-    Réglage des constantes et seuils d'alertes par patient.
-    """
-
-    serializer_class = ThresholdSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get_queryset(self):
-        # L'encadrant ne voit que les seuils de ses propres patients
-        return Threshold.objects.filter(patient__supervisors=self.request.user)
 
 
 class MetricViewSet(viewsets.ModelViewSet):

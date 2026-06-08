@@ -1,11 +1,11 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
-from .models import Device, Patient, Threshold, Metric, Alert
+from .models import Device, Patient, Metric, Alert
 
 User = get_user_model()
 
 
-class CustomUserSerializer(serializers.ModelSerializer):
+class UserSerializer(serializers.ModelSerializer):
     """Serializer pour l'authentification et le profil des Médecins / Aidants"""
 
     class Meta:
@@ -14,12 +14,6 @@ class CustomUserSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
 
-class ThresholdSerializer(serializers.ModelSerializer):
-    """Serializer pour la configuration des seuils d'alertes d'un patient"""
-
-    class Meta:
-        model = Threshold
-        fields = ["min_heart_rate", "max_heart_rate", "min_spo2"]
 
 
 class DeviceSerializer(serializers.ModelSerializer):
@@ -37,12 +31,10 @@ class PatientSerializer(serializers.ModelSerializer):
     """
 
     # Lecture des détails imbriqués
-    threshold = ThresholdSerializer(read_only=True)
-    supervisors = CustomUserSerializer(many=True, read_only=True)
+    supervisors = UserSerializer(many=True, read_only=True)
 
     # Champ d'écriture personnalisé pour injecter l'adresse MAC et les seuils à la création
     mac_address_assigned = serializers.CharField(write_only=True, required=False)
-    threshold_config = ThresholdSerializer(write_only=True)
 
     class Meta:
         model = Patient
