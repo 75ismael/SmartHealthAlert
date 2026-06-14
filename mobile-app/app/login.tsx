@@ -35,7 +35,7 @@ export default function LoginScreen() {
     >
       <View style={styles.header}>
         <Image
-          source={require('../assets/login.png')}
+          source={require('../assets/images/doctor_login.png')}
           style={styles.doctorImage}
         />
 

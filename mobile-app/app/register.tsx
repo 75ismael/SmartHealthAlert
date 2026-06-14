@@ -38,7 +38,7 @@ export default function RegisterScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Image
-            source={require('../assets/signup.png')}
+            source={require('../assets/images/doctor_signup.png')}
             style={styles.doctorImage}
           />
 
@@ -52,21 +52,6 @@ export default function RegisterScreen() {
         </View>
 
         <View style={styles.form}>
-          <View style={styles.roleContainer}>
-            <TouchableOpacity 
-              style={[styles.roleButton, role === 'PATIENT' && styles.roleButtonActive]} 
-              onPress={() => setRole('PATIENT')}
-            >
-              <Text style={[styles.roleButtonText, role === 'PATIENT' && styles.roleButtonTextActive]}>Patient</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.roleButton, role === 'CAREGIVER' && styles.roleButtonActive]} 
-              onPress={() => setRole('CAREGIVER')}
-            >
-              <Text style={[styles.roleButtonText, role === 'CAREGIVER' && styles.roleButtonTextActive]}>Proche / Médecin</Text>
-            </TouchableOpacity>
-          </View>
-
           <View style={[styles.inputContainer, { backgroundColor: colorScheme === 'dark' ? '#1C1C1E' : '#F2F2F7' }]}>
             <TextInput
               style={[styles.input, { color: theme.text }]}

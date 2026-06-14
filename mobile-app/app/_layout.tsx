@@ -5,35 +5,39 @@ import 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
+import { HealthProvider } from '../context/HealthContext';
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack initialRouteName="login">
-        <Stack.Screen
-          name="login"
-          options={{ headerShown: false }}
-        />
+      <HealthProvider>
+        <Stack initialRouteName="login">
+          <Stack.Screen
+            name="login"
+            options={{ headerShown: false }}
+          />
 
-        <Stack.Screen
-          name="register"
-          options={{ headerShown: false }}
-        />
+          <Stack.Screen
+            name="register"
+            options={{ headerShown: false }}
+          />
 
-        <Stack.Screen
-          name="(tabs)"
-          options={{ headerShown: false }}
-        />
+          <Stack.Screen
+            name="(tabs)"
+            options={{ headerShown: false }}
+          />
 
-        <Stack.Screen
-          name="modal"
-          options={{
-            presentation: 'modal',
-            title: 'Modal',
-          }}
-        />
-      </Stack>
+          <Stack.Screen
+            name="modal"
+            options={{
+              presentation: 'modal',
+              title: 'Modal',
+            }}
+          />
+        </Stack>
+      </HealthProvider>
 
       <StatusBar style="auto" />
     </ThemeProvider>
