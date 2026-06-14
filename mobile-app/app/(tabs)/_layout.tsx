@@ -54,7 +54,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: "Paramètres",
+          title: "Système",
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name="settings-outline"

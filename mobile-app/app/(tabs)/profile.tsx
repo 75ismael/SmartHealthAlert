@@ -1,8 +1,17 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, Text, ScrollView, Switch, TouchableOpacity, Image } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  Text,
+  ScrollView,
+  Switch,
+  TouchableOpacity,
+  Alert
+} from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { router } from 'expo-router';
 
 export default function ProfileScreen() {
   const colorScheme = useColorScheme();
@@ -13,42 +22,110 @@ export default function ProfileScreen() {
   return (
     <ScrollView style={[styles.container, { backgroundColor: isDark ? '#000' : '#F2F2F7' }]} contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: '#fff' }]}>Profil</Text>
+        <Text style={[styles.title, { color: '#fff' }]}>
+          Paramètres système
+        </Text>
       </View>
 
       {/* User Info Card */}
       <View style={styles.userCard}>
         <View style={styles.avatarContainer}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>JD</Text>
+            <Text style={styles.avatarText}>⚙️</Text>
           </View>
           <TouchableOpacity style={styles.editBadge}>
             <IconSymbol name="gearshape.fill" size={14} color="#fff" />
           </TouchableOpacity>
         </View>
-        <Text style={styles.userName}>Jean Dupont</Text>
-        <Text style={styles.userRole}>Patient • Groupe Sanguin A+</Text>
+        <Text style={styles.userName}>
+          SmartHealthAlert
+        </Text>
+
+        <Text style={styles.userRole}>
+          Supervision du monitoring médical
+        </Text>
       </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>SÉCURITÉ & SEUILS</Text>
-        <SettingItem label="Seuils d'alerte" icon="activity" color="#FF3B30" value="Configuré" />
-        <SettingItem label="Contacts d'urgence" icon="paperplane.fill" size={20} color="#007AFF" value="2 contacts" />
+        <SettingItem
+          label="Seuils d'alerte"
+          icon="activity"
+          color="#FF3B30"
+          value="Configuré"
+          onPress={() =>
+            Alert.alert(
+              "Seuils d'alerte",
+              "BPM min : 50\nBPM max : 120\nSpO2 min : 92"
+            )
+          }
+        />
+        <SettingItem
+          label="Contacts d'urgence"
+          icon="paperplane.fill"
+          size={20}
+          color="#007AFF"
+          value="2 contacts"
+          onPress={() =>
+            Alert.alert(
+              "Contacts d'urgence",
+              "👤 Père : +33 6 00 00 00 00\n👤 Mère : +33 6 11 11 11 11"
+            )
+          }
+        />
       </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>APPAREILS</Text>
-        <SettingItem label="CardioSense 2.0" icon="gearshape.fill" color="#34C759" value="Connecté" />
-        <SettingItem label="Calibration MPU6050" icon="activity" color="#FF9500" value="OK" />
+        <SettingItem
+          label="CardioSense 2.0"
+          icon="gearshape.fill"
+          color="#34C759"
+          value="Connecté"
+          onPress={() =>
+            Alert.alert(
+              "Capteur connecté",
+              "État : Connecté\nBatterie : 87%\nMAC : 84:F3:EB:11:22"
+            )
+          }
+        />
+        <SettingItem
+          label="Calibration MPU6050"
+          icon="activity"
+          color="#FF9500"
+          value="OK"
+          onPress={() =>
+            Alert.alert(
+              "Calibration",
+              "Capteur calibré avec succès ✅"
+            )
+          }
+        />
       </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>MODE DÉMONSTRATION (PROJET)</Text>
-        <TouchableOpacity style={styles.demoButton} onPress={() => alert('Simulation de chute envoyée !')}>
+        <TouchableOpacity
+          style={styles.demoButton}
+          onPress={() =>
+            Alert.alert(
+              "🚨 Chute détectée",
+              "Simulation de chute envoyée avec succès."
+            )
+          }
+        >
           <IconSymbol name="bell.fill" size={18} color="#FF3B30" />
           <Text style={styles.demoButtonText}>Simuler une Chute</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.demoButton} onPress={() => alert('Données simulées activées')}>
+        <TouchableOpacity
+          style={styles.demoButton}
+          onPress={() =>
+            Alert.alert(
+              "Flux simulé",
+              "Données physiologiques simulées activées."
+            )
+          }
+        >
           <IconSymbol name="activity" size={18} color="#007AFF" />
           <Text style={styles.demoButtonText}>Simuler Flux de Données</Text>
         </TouchableOpacity>
@@ -63,26 +140,44 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.settingLabel}>Notifications Push</Text>
           </View>
-          <Switch 
-            value={isNotificationsEnabled} 
+          <Switch
+            value={isNotificationsEnabled}
             onValueChange={setIsNotificationsEnabled}
             trackColor={{ false: '#767577', true: '#34C759' }}
           />
         </View>
       </View>
 
-      <TouchableOpacity style={styles.logoutButton}>
-        <Text style={styles.logoutText}>Se Déconnecter</Text>
+      <TouchableOpacity
+        style={styles.logoutButton}
+        onPress={() =>
+          Alert.alert(
+            "Déconnexion",
+            "Déconnexion effectuée",
+            [
+              {
+                text: "OK",
+                onPress: () => router.replace('/(tabs)'),
+              },
+            ]
+          )
+        }
+      >
+        <Text style={styles.logoutText}>
+          Se Déconnecter
+        </Text>
       </TouchableOpacity>
-      
-      <Text style={styles.version}>SmartHealthAlert v1.2.0 • Build 2026</Text>
+
+      <Text style={styles.version}>
+        SmartHealthAlert v1.2.0 • Build 2026
+      </Text>
     </ScrollView>
   );
 }
 
-function SettingItem({ label, icon, color, value, size = 18 }: any) {
+function SettingItem({ label, icon, color, value, size = 18, onPress }: any) {
   return (
-    <TouchableOpacity style={styles.settingRow}>
+    <TouchableOpacity style={styles.settingRow} onPress={onPress}>
       <View style={styles.settingLabelContainer}>
         <View style={[styles.iconBox, { backgroundColor: color + '20' }]}>
           <IconSymbol name={icon} size={size} color={color} />
