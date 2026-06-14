@@ -34,11 +34,18 @@ export default function LoginScreen() {
       style={[styles.container, { backgroundColor: theme.background }]}
     >
       <View style={styles.header}>
-        <View style={styles.logoContainer}>
-          <IconSymbol name="heart.fill" size={60} color="#007AFF" />
-        </View>
-        <Text style={[styles.title, { color: theme.text }]}>SmartHealthAlert</Text>
-        <Text style={styles.subtitle}>Surveillance médicale en temps réel</Text>
+        <Image
+          source={require('../assets/login.png')}
+          style={styles.doctorImage}
+        />
+
+        <Text style={[styles.title, { color: theme.text }]}>
+          Login
+        </Text>
+
+        <Text style={styles.subtitle}>
+          Surveillance médicale en temps réel
+        </Text>
       </View>
 
       <View style={styles.form}>
@@ -101,13 +108,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 50,
   },
-  logoContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 30,
-    backgroundColor: '#007AFF10',
-    justifyContent: 'center',
-    alignItems: 'center',
+  doctorImage: {
+    width: 220,
+    height: 220,
+    resizeMode: 'contain',
+    alignSelf: 'center',
     marginBottom: 20,
   },
   title: {
