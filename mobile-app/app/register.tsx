@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { StyleSheet, View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
@@ -14,13 +14,20 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('PATIENT'); // 'PATIENT' or 'CAREGIVER'
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   const handleRegister = () => {
-    if (name && email && password) {
-      router.replace('/(tabs)');
-    } else {
+    if (!name || !email || !password || !confirmPassword) {
       alert('Veuillez remplir tous les champs');
+      return;
     }
+
+    if (password !== confirmPassword) {
+      alert('Les mots de passe ne correspondent pas');
+      return;
+    }
+
+    router.replace('/(tabs)');
   };
 
   return (
@@ -30,11 +37,18 @@ export default function RegisterScreen() {
     >
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-            <IconSymbol name="chevron.left.forwardslash.chevron.right" size={24} color={theme.text} />
-          </TouchableOpacity>
-          <Text style={[styles.title, { color: theme.text }]}>Créer un compte</Text>
-          <Text style={styles.subtitle}>Rejoignez SmartHealthAlert aujourd'hui</Text>
+          <Image
+            source={require('../assets/signup.png')}
+            style={styles.doctorImage}
+          />
+
+          <Text style={[styles.title, { color: theme.text }]}>
+            Sign up
+          </Text>
+
+          <Text style={styles.subtitle}>
+            Rejoignez SmartHealthAlert
+          </Text>
         </View>
 
         <View style={styles.form}>
@@ -86,6 +100,25 @@ export default function RegisterScreen() {
             />
           </View>
 
+          <View
+            style={[
+              styles.inputContainer,
+              {
+                backgroundColor:
+                  colorScheme === 'dark' ? '#1C1C1E' : '#F2F2F7',
+              },
+            ]}
+          >
+            <TextInput
+              style={[styles.input, { color: theme.text }]}
+              placeholder="Confirmer mot de passe"
+              placeholderTextColor="#8E8E93"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              secureTextEntry
+            />
+          </View>
+
           <TouchableOpacity style={styles.registerButton} onPress={handleRegister}>
             <Text style={styles.registerButtonText}>S'inscrire</Text>
           </TouchableOpacity>
@@ -112,6 +145,7 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   header: {
+    alignItems: 'center',
     marginBottom: 40,
   },
   backButton: {
@@ -119,6 +153,13 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     justifyContent: 'center',
+  },
+  doctorImage: {
+    width: 200,
+    height: 200,
+    resizeMode: 'contain',
+    alignSelf: 'center',
+    marginBottom: 20,
   },
   title: {
     fontSize: 28,

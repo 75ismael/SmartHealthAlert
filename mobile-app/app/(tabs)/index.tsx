@@ -36,9 +36,8 @@ export default function HomeScreen() {
         </View>
 
         <Image
-          source={require("../../assets/images/ecg.png")}
+          source={require('../../assets/images/ecg.png')}
           style={styles.ecgImage}
-          resizeMode="contain"
         />
       </View>
     </View>
@@ -146,6 +145,23 @@ const styles = StyleSheet.create({
     color: "#32D76E",
     fontSize: 14,
     fontWeight: "700",
+  },
+
+  ecgPlaceholder: {
+    marginTop: 16,
+  },
+
+  ecgImage: {
+    width: "100%",
+    height: 180,
+    borderRadius: 14,
+    resizeMode: "cover",
+    marginTop: 14,
+  },
+
+  placeholderText: {
+    color: '#8F9BB3',
+    fontSize: 18,
   },
 
   ecgHeader: {

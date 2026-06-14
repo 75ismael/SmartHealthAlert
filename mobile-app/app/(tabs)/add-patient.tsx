@@ -1,3 +1,6 @@
+import { useRouter } from 'expo-router';
+import { patients } from '../../data/patients';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useState } from 'react';
 import {
   View,
@@ -18,8 +21,9 @@ export default function AddPatientScreen() {
   const [minHeartRate, setMinHeartRate] = useState('');
   const [maxHeartRate, setMaxHeartRate] = useState('');
   const [minSpo2, setMinSpo2] = useState('');
+  const router = useRouter();
 
-  const handleCreatePatient = () => {
+  const handleCreatePatient = async () => {
     if (
       !firstname ||
       !lastname ||
@@ -38,6 +42,7 @@ export default function AddPatientScreen() {
     }
 
     const patientData = {
+      id: Date.now().toString(),
       firstname_pat: firstname,
       lastname_pat: lastname,
       date_of_birth: birthDate,
@@ -50,17 +55,48 @@ export default function AddPatientScreen() {
       },
     };
 
-    console.log(patientData);
+    // Vérifier doublon
+    const patientExists = patients.some(
+      (patient) =>
+        patient.firstname_pat.toLowerCase() ===
+          firstname.toLowerCase() &&
+        patient.lastname_pat.toLowerCase() ===
+          lastname.toLowerCase() &&
+        patient.date_of_birth === birthDate
+    );
+
+    if (patientExists) {
+      Alert.alert(
+        "Patient déjà existant",
+        "Ce patient est déjà enregistré."
+      );
+      return;
+    }
+
+    patients.push(patientData);
+
+    await AsyncStorage.setItem(
+      'patients',
+      JSON.stringify(patients)
+    );
 
     Alert.alert(
       "Succès",
-      "Profil patient créé avec succès"
+      "Patient créé avec succès",
+      [
+        {
+          text: "OK",
+          onPress: () => router.push('/patients')
+        }
+      ]
     );
   };
 
   return (
     <ScrollView style={styles.container}>
-      <Text style={styles.title}>Créer un Patient</Text>
+      <Text style={styles.title}>
+        Créer un Patient
+      </Text>
 
       <TextInput
         style={styles.input}
@@ -175,4 +211,3 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
 });
-
