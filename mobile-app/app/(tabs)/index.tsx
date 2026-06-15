@@ -1,113 +1,239 @@
-import React from 'react';
-import { View, Text, StyleSheet, Image, useWindowDimensions, ScrollView } from "react-native";
-import { useHealth } from "@/context/HealthContext";
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, useWindowDimensions, ScrollView, StatusBar, RefreshControl, TouchableOpacity } from 'react-native';
+import { useHealth } from '@/context/HealthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LineChart } from 'react-native-chart-kit';
+import { GlassCard } from '@/components/ui/GlassCard';
+import { AnimatedHeart } from '@/components/ui/AnimatedHeart';
+import { PulsingDot } from '@/components/ui/PulsingDot';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useCustomTheme } from '@/context/ThemeContext';
 
 export default function HomeScreen() {
-  const { metrics, device, isLoading } = useHealth();
+  const { theme, accentColor } = useCustomTheme();
+  const { metrics, device, user, isLoading, refreshData } = useHealth();
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
 
-  // Retrieve the latest metric from the HealthContext
+  // Live clock
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const dateStr = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  const chartData = metrics && metrics.length > 5
+    ? metrics.slice(-6).map((m: any) => m.heart_rate ?? m.bpm)
+    : [70, 75, 72, 80, 85, 78];
+
+  const chartLabels = metrics && metrics.length > 5
+    ? metrics.slice(-6).map((_: any, i: number) => `T-${5 - i}`)
+    : ['T-5', 'T-4', 'T-3', 'T-2', 'T-1', 'Now'];
+
   const latestMetric = metrics && metrics.length > 0 ? metrics[metrics.length - 1] : null;
   const bpm = latestMetric?.heart_rate ?? latestMetric?.bpm ?? 78;
   const spo2 = latestMetric?.spo2 ?? 98;
   const temperature = latestMetric?.temperature ?? 36.6;
   const isNormal = bpm >= 60 && bpm <= 100;
 
-  const deviceName = device?.name ?? "CardioSense 2.0";
-  const isDeviceConnected = device?.status === "CONNECTED" || device?.is_active || true;
+  const deviceName = device?.name ?? 'CardioSense 2.0';
+  const isDeviceConnected = device?.status === 'CONNECTED' || device?.is_active || true;
 
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Bonjour';
+    if (hour < 18) return 'Bon après-midi';
+    return 'Bonsoir';
+  };
+
+  // ─── Heart Rate Card ──────────────────────────────────────────────
   const renderHeartRateCard = () => (
-    <View style={styles.card}>
-      <Text style={styles.cardLabel}>❤️ Fréquence cardiaque</Text>
+    <GlassCard style={styles.cardSpacing}>
+      <Text style={[styles.cardLabel, { color: theme.text }]}>❤️ Fréquence cardiaque</Text>
 
       <View style={styles.heartRow}>
-        <View>
-          <Text style={styles.bpm}>
-            {bpm} <Text style={styles.bpmUnit}>BPM</Text>
-          </Text>
-          <Text style={[styles.statusTag, { color: isNormal ? "#34C759" : "#FF3B30" }]}>
-            {isNormal ? "Normal ●" : "Anomalie ●"}
-          </Text>
-          <Text style={styles.restingText}>Mesure en temps réel</Text>
+        {/* Left: BPM + status */}
+        <View style={styles.heartDataCol}>
+          <View style={styles.bpmRow}>
+            <Text style={[styles.bpm, { color: theme.text }]}>{bpm}</Text>
+            <Text style={[styles.bpmUnit, { color: theme.subtext }]}>BPM</Text>
+          </View>
+
+          <View
+            style={[
+              styles.statusBadge,
+              { backgroundColor: isNormal ? 'rgba(0, 230, 118, 0.12)' : 'rgba(255, 51, 102, 0.12)' },
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusText,
+                { color: isNormal ? '#00E676' : '#FF3366' },
+              ]}
+            >
+              {isNormal ? 'Normal ●' : 'Anomalie ●'}
+            </Text>
+          </View>
+
+          <Text style={[styles.realTimeLabel, { color: theme.subtext }]}>Mesure en temps réel</Text>
         </View>
 
-        <View style={[styles.circle, { borderColor: isNormal ? "#3D8C84" : "#FF3B30" }]}>
-          <Text style={styles.bigHeart}>❤️</Text>
-        </View>
+        {/* Right: Animated Heart */}
+        <AnimatedHeart bpm={bpm} size={52} color={isNormal ? '#00E676' : '#FF3366'} />
       </View>
 
-      <View style={styles.infoBar}>
-        <Text style={styles.infoText}>ⓘ Plage de référence normale</Text>
-        <Text style={styles.infoValue}>60–100 BPM</Text>
+      {/* Info bar */}
+      <View style={[styles.infoBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Text style={[styles.infoText, { color: theme.subtext }]}>ⓘ Plage normale: 60–100 BPM</Text>
+        <Text style={[styles.infoValue, { color: accentColor }]}>60–100 BPM</Text>
       </View>
-    </View>
+    </GlassCard>
   );
 
+  // ─── ECG Chart Card ───────────────────────────────────────────────
   const renderECGCard = () => (
-    <View style={styles.card}>
+    <GlassCard style={styles.cardSpacing}>
       <View style={styles.ecgHeader}>
-        <Text style={styles.cardLabel}>〰️ ECG en temps réel</Text>
-        <Text style={styles.gain}>Gain: 10mm/mV</Text>
+        <Text style={[styles.cardLabel, { color: theme.text }]}>〰️ ECG en temps réel</Text>
+        <Text style={[styles.gain, { color: theme.subtext }]}>Gain: 10mm/mV</Text>
       </View>
 
-      <Image
-        source={require("../../assets/images/ecg.png")}
-        style={styles.ecgImage}
-        resizeMode="contain"
+      <LineChart
+        data={{
+          labels: chartLabels,
+          datasets: [{ data: chartData }],
+        }}
+        width={isTablet ? (width > 1000 ? 900 : width - 100) : width - 80}
+        height={220}
+        yAxisSuffix=" bpm"
+        chartConfig={{
+          backgroundColor: 'transparent',
+          backgroundGradientFromOpacity: 0,
+          backgroundGradientToOpacity: 0,
+          decimalPlaces: 0,
+          color: (opacity = 1) => `rgba(${theme.isDark ? '0, 229, 255' : '0, 0, 0'}, ${opacity})`,
+          labelColor: (opacity = 1) => theme.subtext,
+          style: {
+            borderRadius: 16,
+          },
+          propsForDots: {
+            r: '5',
+            strokeWidth: '2',
+            stroke: accentColor,
+          },
+          propsForBackgroundLines: {
+            stroke: theme.border,
+          },
+        }}
+        bezier
+        style={{
+          marginVertical: 8,
+          borderRadius: 16,
+          alignSelf: 'center',
+        }}
       />
 
-      <View style={styles.deviceStatusRow}>
+      {/* Device status */}
+      <View style={[styles.deviceStatusRow, { borderTopColor: theme.border }]}>
         <View style={styles.statusDotRow}>
-          <View style={[styles.statusDot, { backgroundColor: isDeviceConnected ? "#34C759" : "#FF3B30" }]} />
-          <Text style={styles.deviceStatusText}>{deviceName}</Text>
+          <PulsingDot
+            color={isDeviceConnected ? '#00E676' : '#FF3366'}
+            size={7}
+          />
+          <Text style={[styles.deviceName, { marginLeft: 18, color: theme.text }]}>{deviceName}</Text>
         </View>
-        <Text style={styles.deviceConnectedLabel}>
-          {isDeviceConnected ? "Connecté" : "Déconnecté"}
-        </Text>
+        <View
+          style={[
+            styles.connBadge,
+            {
+              backgroundColor: isDeviceConnected
+                ? 'rgba(0, 230, 118, 0.1)'
+                : 'rgba(255, 51, 102, 0.1)',
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.connBadgeText,
+              { color: isDeviceConnected ? '#00E676' : '#FF3366' },
+            ]}
+          >
+            {isDeviceConnected ? 'Connecté' : 'Déconnecté'}
+          </Text>
+        </View>
       </View>
-    </View>
+    </GlassCard>
   );
 
+  // ─── Mini Metric Cards ────────────────────────────────────────────
   const renderAdditionalMetrics = () => (
-    <View style={isTablet ? styles.tabletMetricsRow : styles.metricsContainer}>
-      <View style={[styles.metricMiniCard, isTablet && styles.tabletMetricMiniCard]}>
-        <Text style={styles.metricEmoji}>🩸</Text>
-        <View>
-          <Text style={styles.metricMiniLabel}>Oxygène (SpO2)</Text>
-          <Text style={styles.metricMiniValue}>{spo2}%</Text>
+    <View style={isTablet ? styles.tabletMetricsRow : styles.metricsRow}>
+      {/* SpO2 */}
+      <GlassCard style={[styles.miniCard, isTablet && styles.tabletMiniCard]}>
+        <Text style={styles.miniEmoji}>🩸</Text>
+        <Text style={[styles.miniLabel, { color: theme.subtext }]}>Oxygène (SpO2)</Text>
+        <Text style={[styles.miniValue, { color: theme.text }]}>{spo2}%</Text>
+        <View style={[styles.miniBar, { backgroundColor: theme.border }]}>
+          <View style={[styles.miniBarFill, { width: `${spo2}%`, backgroundColor: accentColor }]} />
         </View>
-      </View>
+      </GlassCard>
 
-      <View style={[styles.metricMiniCard, isTablet && styles.tabletMetricMiniCard]}>
-        <Text style={styles.metricEmoji}>🌡️</Text>
-        <View>
-          <Text style={styles.metricMiniLabel}>Température</Text>
-          <Text style={styles.metricMiniValue}>{temperature}°C</Text>
+      {/* Temperature */}
+      <GlassCard style={[styles.miniCard, isTablet && styles.tabletMiniCard]}>
+        <Text style={styles.miniEmoji}>🌡️</Text>
+        <Text style={[styles.miniLabel, { color: theme.subtext }]}>Température</Text>
+        <Text style={[styles.miniValue, { color: theme.text }]}>{temperature}°C</Text>
+        <View style={[styles.miniBar, { backgroundColor: theme.border }]}>
+          <View
+            style={[
+              styles.miniBarFill,
+              {
+                width: `${Math.min(((temperature as number) / 42) * 100, 100)}%`,
+                backgroundColor:
+                  (temperature as number) > 37.5 ? '#FF3366' : '#00E676',
+              },
+            ]}
+          />
         </View>
-      </View>
+      </GlassCard>
     </View>
   );
 
+  // ─── Layout ───────────────────────────────────────────────────────
   return (
-    <SafeAreaView style={styles.safeContainer} edges={['top']}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
+      <StatusBar barStyle={theme.isDark ? "light-content" : "dark-content"} />
+
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isLoading} onRefresh={refreshData} tintColor={accentColor} />
+        }
       >
         <View style={[styles.container, isTablet && styles.tabletWidthLimit]}>
+          {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Monitoring cardiaque</Text>
-            <Text style={styles.subtitle}>Vue d’ensemble de votre santé</Text>
+            <View style={styles.headerTopRow}>
+              <Text style={[styles.title, { color: theme.text }]}>Monitoring</Text>
+              <View style={styles.liveBadge}>
+                <PulsingDot color="#00E676" size={6} />
+                <Text style={styles.liveText}>LIVE</Text>
+              </View>
+            </View>
+            <Text style={[styles.subtitle, { color: theme.subtext }]}>{getGreeting()}, {user?.username || 'Docteur'}</Text>
           </View>
 
           {isTablet ? (
             <View style={styles.tabletGrid}>
-              <View style={styles.tabletGridColumn}>
+              <View style={styles.tabletCol}>
                 {renderHeartRateCard()}
               </View>
-              <View style={styles.tabletGridColumn}>
+              <View style={styles.tabletCol}>
                 {renderECGCard()}
                 {renderAdditionalMetrics()}
               </View>
@@ -125,18 +251,20 @@ export default function HomeScreen() {
   );
 }
 
+// ─── Styles ───────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  safeContainer: {
+  /* ── Root ─────────────────────── */
+  safeArea: {
     flex: 1,
-    backgroundColor: "#080F1D",
+    backgroundColor: '#0A0E17',
   },
   scrollContent: {
     flexGrow: 1,
   },
   container: {
     flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 16,
+    paddingHorizontal: 20,
+    paddingTop: 12,
     paddingBottom: 100,
     width: '100%',
   },
@@ -144,177 +272,216 @@ const styles = StyleSheet.create({
     maxWidth: 1000,
     alignSelf: 'center',
   },
+
+  /* ── Header ───────────────────── */
   header: {
-    marginBottom: 20,
+    marginBottom: 24,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   title: {
     fontSize: 30,
-    fontWeight: "bold",
-    color: "#FFFFFF",
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.5,
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(0, 230, 118, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 230, 118, 0.2)',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  liveText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#00E676',
+    letterSpacing: 1.2,
   },
   subtitle: {
-    fontSize: 17,
-    color: "#8E9BB3",
+    fontSize: 14,
+    color: '#8E9BB3',
     marginTop: 6,
+    letterSpacing: 0.2,
+    textTransform: 'capitalize',
   },
-  card: {
-    backgroundColor: "#121C30",
-    borderRadius: 24,
-    padding: 22,
+  clock: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 1,
+  },
+
+  /* ── Card wrapper ─────────────── */
+  cardSpacing: {
     marginBottom: 20,
-    borderWidth: 1.5,
-    borderColor: "#1F2E4C",
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 4,
   },
+
+  /* ── Heart Rate Card ──────────── */
   cardLabel: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#FFFFFF",
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FFFFFF',
     marginBottom: 16,
   },
   heartRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  heartDataCol: {
+    flex: 1,
+  },
+  bpmRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 6,
   },
   bpm: {
-    fontSize: 58,
-    fontWeight: "bold",
-    color: "#FFFFFF",
+    fontSize: 52,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+    lineHeight: 56,
   },
   bpmUnit: {
-    fontSize: 22,
-    fontWeight: "500",
+    fontSize: 20,
+    fontWeight: '500',
     color: '#8E9BB3',
+    marginBottom: 6,
   },
-  statusTag: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginTop: 6,
+  statusBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    marginTop: 10,
   },
-  restingText: {
+  statusText: {
     fontSize: 14,
-    color: "#8E9BB3",
-    marginTop: 6,
+    fontWeight: '700',
   },
-  circle: {
-    width: 125,
-    height: 125,
-    borderRadius: 62.5,
-    borderWidth: 8,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#0D1525",
-  },
-  bigHeart: {
-    fontSize: 48,
+  realTimeLabel: {
+    fontSize: 13,
+    color: '#8E9BB3',
+    marginTop: 8,
+    opacity: 0.8,
   },
   infoBar: {
-    marginTop: 22,
+    marginTop: 20,
     borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: "#1F2E4C",
+    borderWidth: 1,
     padding: 14,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    backgroundColor: '#0D1525',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   infoText: {
-    color: "#FFFFFF",
+    color: '#8E9BB3',
     fontSize: 13,
   },
   infoValue: {
-    color: "#3D8C84",
+    color: '#00E5FF',
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: '700',
   },
+
+  /* ── ECG Card ─────────────────── */
   ecgHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
   },
   gain: {
-    color: "#8E9BB3",
-    fontSize: 13,
-  },
-  ecgImage: {
-    width: "100%",
-    height: 140,
-    marginTop: 10,
-    tintColor: '#3D8C84', // Make ECG green-teal matching brand colors!
+    color: '#8E9BB3',
+    fontSize: 12,
+    opacity: 0.7,
   },
   deviceStatusRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 15,
+    marginTop: 14,
     borderTopWidth: 1,
-    borderTopColor: '#1F2E4C',
     paddingTop: 12,
   },
   statusDotRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  statusDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 8,
-  },
-  deviceStatusText: {
+  deviceName: {
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '600',
   },
-  deviceConnectedLabel: {
-    color: '#8E9BB3',
-    fontSize: 13,
+  connBadge: {
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
-  metricsContainer: {
+  connBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  /* ── Mini Metric Cards ────────── */
+  metricsRow: {
+    flexDirection: 'row',
     gap: 12,
   },
-  metricMiniCard: {
-    backgroundColor: "#121C30",
-    borderRadius: 18,
+  miniCard: {
+    flex: 1,
     padding: 16,
-    borderWidth: 1.5,
-    borderColor: "#1F2E4C",
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 15,
+    alignItems: 'flex-start',
   },
-  metricEmoji: {
-    fontSize: 28,
+  miniEmoji: {
+    fontSize: 24,
+    marginBottom: 8,
   },
-  metricMiniLabel: {
+  miniLabel: {
     color: '#8E9BB3',
-    fontSize: 13,
+    fontSize: 12,
+    marginBottom: 4,
   },
-  metricMiniValue: {
+  miniValue: {
     color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: 2,
+    fontSize: 26,
+    fontWeight: '800',
+    marginBottom: 10,
   },
-  // Tablet Responsive Styles
+  miniBar: {
+    width: '100%',
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  miniBarFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+
+  /* ── Tablet Responsive ────────── */
   tabletGrid: {
     flexDirection: 'row',
     gap: 20,
   },
-  tabletGridColumn: {
+  tabletCol: {
     flex: 1,
   },
   tabletMetricsRow: {
     flexDirection: 'row',
-    gap: 15,
-    marginBottom: 20,
+    gap: 14,
   },
-  tabletMetricMiniCard: {
+  tabletMiniCard: {
     flex: 1,
   },
   mobileLayout: {

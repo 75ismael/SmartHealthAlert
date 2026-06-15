@@ -1,6 +1,8 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from .models import Device, Patient, Metric, Alert
+from .notifications import send_push_notification
+import pyotp
 
 User = get_user_model()
 
@@ -12,6 +14,34 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ["id", "username", "email", "user_type", "phone_user"]
         read_only_fields = ["id"]
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    """REC-01 : Serializer pour l'inscription autonome d'un Encadrant"""
+    password = serializers.CharField(write_only=True, required=True, min_length=8)
+
+    class Meta:
+        model = User
+        fields = ["username", "email", "password", "phone_user"]
+
+    def create(self, validated_data):
+        # Génération d'un secret TOTP pour la 2FA (REC-00)
+        totp_secret = pyotp.random_base32()
+        
+        user = User.objects.create_user(
+            username=validated_data['username'],
+            email=validated_data['email'],
+            password=validated_data['password'],
+            phone_user=validated_data.get('phone_user', ''),
+            totp_secret=totp_secret,
+        )
+        return user
+
+
+class VerifyTOTPSerializer(serializers.Serializer):
+    """REC-00 : Serializer pour vérifier le code TOTP"""
+    email = serializers.EmailField(required=True)
+    totp_code = serializers.CharField(required=True, max_length=6)
 
 
 
@@ -46,15 +76,15 @@ class PatientSerializer(serializers.ModelSerializer):
             "blood_type",
             "device",
             "supervisors",
-            "threshold",
+            "min_heart_rate",
+            "max_heart_rate",
+            "min_spo2",
             "mac_address_assigned",
-            "threshold_config",
         ]
         read_only_fields = ["id", "device", "supervisors"]
 
     def create(self, validated_data):
         """Surcharge de la création pour lier le matériel et configurer les seuils"""
-        threshold_data = validated_data.pop("threshold_config")
         mac_address = validated_data.pop("mac_address_assigned", None)
 
         # 1. Gestion et vérification du bracelet si l'adresse MAC est fournie
@@ -78,9 +108,6 @@ class PatientSerializer(serializers.ModelSerializer):
         # 2. Création du Patient passif
         patient = Patient.objects.create(device=device_obj, **validated_data)
 
-        # 3. Création automatique de son entité Threshold (Seuils de sécurité)
-        Threshold.objects.create(patient=patient, **threshold_data)
-
         return patient
 
 
@@ -88,6 +115,8 @@ class MetricSerializer(serializers.ModelSerializer):
     """Serializer pour la réception continue des flux de l'ESP32"""
 
     device_mac = serializers.CharField(write_only=True)
+    fall_detected = serializers.BooleanField(write_only=True, required=False, default=False)
+    sos_pressed = serializers.BooleanField(write_only=True, required=False, default=False)
 
     class Meta:
         model = Metric
@@ -99,15 +128,20 @@ class MetricSerializer(serializers.ModelSerializer):
             "spo2",
             "timestamp",
             "device_mac",
+            "fall_detected",
+            "sos_pressed",
         ]
         read_only_fields = ["id", "device", "patient", "timestamp"]
 
     def create(self, validated_data):
         """Retrouve le matériel et le patient via la MAC Address transmise par le bracelet"""
         mac = validated_data.pop("device_mac")
+        fall_detected = validated_data.pop("fall_detected", False)
+        sos_pressed = validated_data.pop("sos_pressed", False)
+
         try:
             device_obj = Device.objects.get(mac_address=mac)
-            patient_obj = device_obj.patient_linked
+            patient_obj = getattr(device_obj, "patient_linked", None)
         except Device.DoesNotExist:
             raise serializers.ValidationError(
                 {"device_mac": "Matériel inconnu par le système."}
@@ -118,9 +152,55 @@ class MetricSerializer(serializers.ModelSerializer):
                 {"device_mac": "Ce bracelet n'est rattaché à aucun patient."}
             )
 
-        return Metric.objects.create(
+        # Création de la métrique
+        metric = Metric.objects.create(
             device=device_obj, patient=patient_obj, **validated_data
         )
+
+        # ====== MOTEUR DE RÈGLES ET D'ALERTES ======
+        alerts_to_create = []
+
+        # 1. Alertes d'urgence manuelle ou physique (Priorité Haute)
+        if fall_detected:
+            alerts_to_create.append({"type": "CHUTE", "severity": "CRITICAL"})
+        if sos_pressed:
+            alerts_to_create.append({"type": "SOS", "severity": "CRITICAL"})
+
+        # 2. Alertes Physiologiques
+        hr = metric.heart_rate
+        spo2 = metric.spo2
+
+        if hr > patient_obj.max_heart_rate:
+            alerts_to_create.append({"type": "TACHYCARDIE", "severity": "WARNING"})
+        elif hr < patient_obj.min_heart_rate:
+            alerts_to_create.append({"type": "BRADYCARDIE", "severity": "WARNING"})
+
+        if spo2 < patient_obj.min_spo2:
+            alerts_to_create.append({"type": "HYPOXIE", "severity": "CRITICAL"})
+
+        # Génération des alertes pour chaque superviseur rattaché
+        if alerts_to_create:
+            supervisors = patient_obj.supervisors.all()
+            for sup in supervisors:
+                for alert_data in alerts_to_create:
+                    Alert.objects.create(
+                        patient=patient_obj,
+                        notified_user=sup,
+                        alert_type=alert_data["type"],
+                        severity=alert_data["severity"],
+                        status_alert="LEVEE"
+                    )
+                    
+                    # Envoi de la notification Push
+                    if sup.fcm_token:
+                        send_push_notification(
+                            fcm_token=sup.fcm_token,
+                            title=f"Alerte {alert_data['severity']} - {patient_obj.firstname} {patient_obj.lastname}",
+                            body=f"Type: {alert_data['type']}. Veuillez vérifier l'état du patient immédiatement.",
+                            data={"patient_id": str(patient_obj.id), "alert_type": alert_data["type"]}
+                        )
+
+        return metric
 
 
 class AlertSerializer(serializers.ModelSerializer):

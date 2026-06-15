@@ -1,9 +1,20 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
+  Image,
+  StatusBar,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
-import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useHealth } from '@/context/HealthContext';
 
 export default function LoginScreen() {
@@ -11,9 +22,10 @@ export default function LoginScreen() {
   const { login, isLoading } = useHealth();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
-  
+
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [secureEntry, setSecureEntry] = useState(true);
 
   const handleLogin = async () => {
     if (username && password) {
@@ -29,153 +41,214 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView 
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={[styles.container, { backgroundColor: theme.background }]}
-    >
-      <View style={styles.header}>
-        <Image
-          source={require('../assets/images/doctor_login.png')}
-          style={styles.doctorImage}
-        />
+    <LinearGradient colors={['#0A0E17', '#101829']} style={styles.gradient}>
+      <StatusBar barStyle="light-content" />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.container}
+      >
+        {/* ── Header ── */}
+        <View style={styles.header}>
+          <View style={styles.imageGlow}>
+            <Image
+              source={require('../assets/images/doctor_login.png')}
+              style={styles.doctorImage}
+            />
+          </View>
 
-        <Text style={[styles.title, { color: theme.text }]}>
-          Login
-        </Text>
-
-        <Text style={styles.subtitle}>
-          Surveillance médicale en temps réel
-        </Text>
-      </View>
-
-      <View style={styles.form}>
-        <View style={[styles.inputContainer, { backgroundColor: colorScheme === 'dark' ? '#1C1C1E' : '#F2F2F7' }]}>
-          <IconSymbol name="paperplane.fill" size={20} color="#8E8E93" />
-          <TextInput
-            style={[styles.input, { color: theme.text }]}
-            placeholder="Nom d'utilisateur"
-            placeholderTextColor="#8E8E93"
-            value={username}
-            onChangeText={setUsername}
-            autoCapitalize="none"
-          />
-        </View>
-
-        <View style={[styles.inputContainer, { backgroundColor: colorScheme === 'dark' ? '#1C1C1E' : '#F2F2F7' }]}>
-          <IconSymbol name="gearshape.fill" size={20} color="#8E8E93" />
-          <TextInput
-            style={[styles.input, { color: theme.text }]}
-            placeholder="Mot de passe"
-            placeholderTextColor="#8E8E93"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-          />
-        </View>
-
-        <TouchableOpacity style={styles.forgotPassword}>
-          <Text style={styles.forgotPasswordText}>Mot de passe oublié ?</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.loginButton, isLoading && { opacity: 0.7 }]} 
-          onPress={handleLogin}
-          disabled={isLoading}
-        >
-          <Text style={styles.loginButtonText}>
-            {isLoading ? 'Connexion...' : 'Se Connecter'}
+          <Text style={styles.title}>SmartHealthAlert</Text>
+          <Text style={styles.subtitle}>
+            Surveillance médicale en temps réel
           </Text>
-        </TouchableOpacity>
-
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: theme.text }]}>Nouveau sur la plateforme ? </Text>
-          <TouchableOpacity onPress={() => router.push('/register')}>
-            <Text style={styles.signUpText}>S'inscrire</Text>
-          </TouchableOpacity>
         </View>
-      </View>
-    </KeyboardAvoidingView>
+
+        {/* ── Form ── */}
+        <View style={styles.form}>
+          {/* Username */}
+          <View style={styles.inputContainer}>
+            <Ionicons
+              name="person-outline"
+              size={20}
+              color="rgba(255,255,255,0.4)"
+              style={styles.inputIcon}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Nom d'utilisateur"
+              placeholderTextColor="rgba(255,255,255,0.3)"
+              value={username}
+              onChangeText={setUsername}
+              autoCapitalize="none"
+            />
+          </View>
+
+          {/* Password */}
+          <View style={styles.inputContainer}>
+            <Ionicons
+              name="lock-closed-outline"
+              size={20}
+              color="rgba(255,255,255,0.4)"
+              style={styles.inputIcon}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Mot de passe"
+              placeholderTextColor="rgba(255,255,255,0.3)"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={secureEntry}
+            />
+            <TouchableOpacity
+              onPress={() => setSecureEntry(!secureEntry)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons
+                name={secureEntry ? 'eye-off-outline' : 'eye-outline'}
+                size={20}
+                color="rgba(255,255,255,0.4)"
+              />
+            </TouchableOpacity>
+          </View>
+
+          {/* Forgot password */}
+          <TouchableOpacity style={styles.forgotPassword}>
+            <Text style={styles.forgotPasswordText}>
+              Mot de passe oublié ?
+            </Text>
+          </TouchableOpacity>
+
+          {/* CTA Button */}
+          <TouchableOpacity
+            style={[styles.loginButton, isLoading && { opacity: 0.7 }]}
+            onPress={handleLogin}
+            disabled={isLoading}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.loginButtonText}>
+              {isLoading ? 'Connexion…' : 'Se Connecter'}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Footer */}
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Nouveau sur la plateforme ? </Text>
+            <TouchableOpacity onPress={() => router.push('/register')}>
+              <Text style={styles.signUpText}>S'inscrire</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
+  gradient: {
+    flex: 1,
+  },
   container: {
     flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: 30,
+    paddingHorizontal: 28,
   },
+
+  /* ── Header ── */
   header: {
     alignItems: 'center',
-    marginBottom: 50,
+    marginBottom: 44,
+  },
+  imageGlow: {
+    shadowColor: '#00E5FF',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 30,
+    elevation: 10,
+    marginBottom: 24,
   },
   doctorImage: {
-    width: 220,
-    height: 220,
+    width: 200,
+    height: 200,
     resizeMode: 'contain',
-    alignSelf: 'center',
-    marginBottom: 20,
   },
   title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 8,
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+    marginBottom: 6,
   },
   subtitle: {
-    fontSize: 16,
-    color: '#8E8E93',
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.45)',
+    letterSpacing: 0.3,
   },
+
+  /* ── Form ── */
   form: {
-    gap: 15,
+    gap: 16,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 15,
-    height: 55,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1,
     borderRadius: 16,
+    height: 56,
+    paddingHorizontal: 16,
+  },
+  inputIcon: {
+    marginRight: 12,
   },
   input: {
     flex: 1,
-    marginLeft: 10,
     fontSize: 16,
+    color: '#FFFFFF',
   },
+
+  /* ── Forgot ── */
   forgotPassword: {
     alignSelf: 'flex-end',
   },
   forgotPasswordText: {
-    color: '#007AFF',
-    fontSize: 14,
+    color: '#00E5FF',
+    fontSize: 13,
     fontWeight: '600',
   },
+
+  /* ── Button ── */
   loginButton: {
-    backgroundColor: '#007AFF',
-    height: 55,
+    backgroundColor: '#00E5FF',
+    height: 56,
     borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 10,
-    shadowColor: '#007AFF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 5,
+    marginTop: 6,
+    shadowColor: '#00E5FF',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    elevation: 8,
   },
   loginButtonText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: 'bold',
+    color: '#0A0E17',
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
+
+  /* ── Footer ── */
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 20,
+    marginTop: 22,
   },
   footerText: {
     fontSize: 14,
-    opacity: 0.7,
+    color: 'rgba(255,255,255,0.45)',
   },
   signUpText: {
-    color: '#007AFF',
+    color: '#00E5FF',
     fontSize: 14,
     fontWeight: '700',
   },

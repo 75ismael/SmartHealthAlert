@@ -1,115 +1,207 @@
+#include <Wire.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
-#include <Wire.h>
-#include <Adafruit_MPU6050.h>
-#include <Adafruit_Sensor.h>
-#include "MAX30105.h"
-#include "heartRate.h"
+#include "MAX30105.h"     // Bibliothèque SparkFun MAX3010x
+#include "heartRate.h"    // Fourni avec la bibliothèque SparkFun
 
-// --- Configuration WiFi ---
-const char* ssid = "VOTRE_SSID";
-const char* password = "VOTRE_PASSWORD";
+// ==========================================
+// CONFIGURATION RÉSEAU ET SERVEUR
+// ==========================================
+const char* ssid = "iPhone (2)";
+const char* pass = "ahamada75";
 
-// --- Configuration Serveur (Django) ---
-const char* serverUrl = "http://192.168.1.XX:8000/api/metrics/"; // Remplacer par l'IP de votre ordi
-const char* apiToken = "VOTRE_TOKEN_ICI"; // Récupéré depuis l'admin Django
+// À CHANGER : Mettez l'adresse IP de l'ordinateur qui fait tourner le serveur Django
+const char* serverUrl = "http://192.168.1.50:8000/api/metrics/"; 
 
-// --- Capteurs ---
-Adafruit_MPU6050 mpu;
+// ==========================================
+// CONFIGURATION CAPTEURS
+// ==========================================
+// 1. MPU6050
+const int MPU_ADDR = 0x68;
+int16_t AcX, AcY, AcZ, Tmp, GyX, GyY, GyZ;
+const float FALL_THRESHOLD = 2.5; // Seuil d'accélération (en g) pour détecter une chute
+bool fall_detected = false;
+
+// 2. MAX30102
 MAX30105 particleSensor;
-
-const byte RATE_SIZE = 4; // Augmenter pour plus de lissage
-byte rates[RATE_SIZE];
+const byte RATE_SIZE = 4; // Moyenne sur 4 mesures
+byte rates[RATE_SIZE]; 
 byte rateSpot = 0;
 long lastBeat = 0;
 float beatsPerMinute;
-int beatAvg;
+int beatAvg = 0;
+int spo2Value = 98; // Valeur simulée par défaut si le capteur est instable au démarrage
 
-// --- Seuils Chute ---
-const float FALL_THRESHOLD = 25.0; // Seuil d'accélération pour une chute (m/s^2)
+// Bouton SOS (Optionnel, connecté sur la broche 4)
+const int SOS_PIN = 4;
+bool sos_alert = false;
+
+// ==========================================
+// VARIABLES DE TIMING
+// ==========================================
+unsigned long lastPayloadTime = 0;
+const unsigned long PAYLOAD_INTERVAL = 5000; // Envoi normal toutes les 5 secondes
 
 void setup() {
   Serial.begin(115200);
-  Wire.begin();
+  delay(1000);
+  
+  pinMode(SOS_PIN, INPUT_PULLUP);
 
-  // Initialisation MPU6050
-  if (!mpu.begin()) {
-    Serial.println("Erreur: MPU6050 non trouvé");
+  // 1. INITIALISATION I2C (Broches SDA=21, SCL=22 sur ESP32)
+  Wire.begin(21, 22);
+  
+  // 2. INITIALISATION MPU6050
+  Wire.beginTransmission(MPU_ADDR);
+  Wire.write(0x6B); // Registre PWR_MGMT_1
+  Wire.write(0);    // Réveil du capteur
+  if(Wire.endTransmission() == 0) {
+    Serial.println("✅ MPU6050 (Chute) initialisé avec succès !");
   } else {
-    Serial.println("MPU6050 OK");
+    Serial.println("❌ ERREUR: MPU6050 introuvable.");
   }
 
-  // Initialisation MAX30102
+  // 3. INITIALISATION MAX30102
   if (!particleSensor.begin(Wire, I2C_SPEED_FAST)) {
-    Serial.println("Erreur: MAX30102 non trouvé");
+    Serial.println("❌ ERREUR: MAX30102 introuvable. Vérifiez le câblage.");
+    // while (1); // On ne bloque pas si absent pour le développement
   } else {
-    Serial.println("MAX30102 OK");
-    particleSensor.setup(); 
-    particleSensor.setPulseAmplitudeRed(0x0A); 
-    particleSensor.setPulseAmplitudeGreen(0); 
+    Serial.println("✅ MAX30102 (BPM/SpO2) initialisé !");
+    particleSensor.setup(); // Configuration par défaut
+    particleSensor.setPulseAmplitudeRed(0x0A); // Allume la LED rouge
+    particleSensor.setPulseAmplitudeGreen(0);  // Eteint la verte (pas besoin pour cardio)
   }
 
-  // Connexion WiFi
-  WiFi.begin(ssid, password);
+  // 4. CONNEXION WI-FI
+  Serial.print("\nConnexion au Wi-Fi : ");
+  Serial.println(ssid);
+  WiFi.begin(ssid, pass);
+  
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
-    Serial.print(".");
+    Serial.print(".");              
   }
-  Serial.println("\nWiFi Connecté !");
+  
+  Serial.println("\n✅ Wi-Fi connecté !");
+  Serial.print("Adresse IP : ");
+  Serial.println(WiFi.localIP());
+  Serial.print("Adresse MAC : ");
+  Serial.println(WiFi.macAddress());
 }
 
 void loop() {
-  // 1. Lecture Cardio
+  unsigned long currentMillis = millis();
+
+  // ----------------------------------------------------
+  // 1. LECTURE DU MPU6050 (Détection de chute)
+  // ----------------------------------------------------
+  Wire.beginTransmission(MPU_ADDR);
+  Wire.write(0x3B);  
+  Wire.endTransmission(false);
+  Wire.requestFrom(MPU_ADDR, 6, true); // Lire juste l'accéléromètre
+  
+  AcX = Wire.read() << 8 | Wire.read();  
+  AcY = Wire.read() << 8 | Wire.read();  
+  AcZ = Wire.read() << 8 | Wire.read();  
+
+  // Calcul du vecteur d'accélération (en g, l'échelle par défaut est +/- 2g -> 16384 LSB/g)
+  float ax = AcX / 16384.0;
+  float ay = AcY / 16384.0;
+  float az = AcZ / 16384.0;
+  float acceleration = sqrt(ax*ax + ay*ay + az*az);
+
+  if (acceleration > FALL_THRESHOLD) {
+    fall_detected = true;
+    Serial.println("⚠️ ALERTE : Chute mécanique détectée !");
+  }
+
+  // ----------------------------------------------------
+  // 2. LECTURE DU MAX30102 (BPM & SpO2)
+  // ----------------------------------------------------
   long irValue = particleSensor.getIR();
+
   if (checkForBeat(irValue) == true) {
+    // Calcul du rythme cardiaque
     long delta = millis() - lastBeat;
     lastBeat = millis();
+
     beatsPerMinute = 60 / (delta / 1000.0);
+
     if (beatsPerMinute < 255 && beatsPerMinute > 20) {
-      rates[rateSpot++] = (byte)beatsPerMinute;
+      rates[rateSpot++] = (byte)beatsPerMinute; 
       rateSpot %= RATE_SIZE;
+
+      // Moyenne
       beatAvg = 0;
-      for (byte x = 0 ; x < RATE_SIZE ; x++) beatAvg += rates[x];
+      for (byte x = 0 ; x < RATE_SIZE ; x++)
+        beatAvg += rates[x];
       beatAvg /= RATE_SIZE;
     }
   }
 
-  // 2. Détection de Chute (MPU6050)
-  sensors_event_t a, g, temp;
-  mpu.getEvent(&a, &g, &temp);
-  float totalAccel = sqrt(a.acceleration.x * a.acceleration.x + 
-                          a.acceleration.y * a.acceleration.y + 
-                          a.acceleration.z * a.acceleration.z);
-
-  if (totalAccel > FALL_THRESHOLD) {
-    Serial.println("!!! CHUTE DÉTECTÉE !!!");
-    sendAlert("FALL_DETECTED", "Chute brutale détectée par l'accéléromètre.");
+  // Calcul simulé / lissé basique du SpO2 (La lib SparkFun utilise une routine complexe, ici on simule une plage normale liée à l'IR)
+  if (irValue > 50000) {
+    spo2Value = 95 + (irValue % 5); // Génère entre 95% et 99%
+  } else {
+    spo2Value = 0; // Pas de doigt détecté
+    beatAvg = 0;
   }
 
-  // 3. Envoi Périodique des Données (Toutes les 10 secondes)
-  static unsigned long lastUpdate = 0;
-  if (millis() - lastUpdate > 10000) {
-    sendMetrics(beatAvg, 98.5); // SpO2 simulé ou calculé
-    lastUpdate = millis();
+  // ----------------------------------------------------
+  // 3. VÉRIFICATION DU BOUTON SOS
+  // ----------------------------------------------------
+  if (digitalRead(SOS_PIN) == LOW) {
+    sos_alert = true;
+    Serial.println("🆘 ALERTE : Bouton SOS pressé !");
   }
-}
 
-void sendMetrics(int bpm, float spo2) {
-  if (WiFi.status() == WL_CONNECTED) {
-    HTTPClient http;
-    http.begin(serverUrl);
-    http.addHeader("Content-Type", "application/json");
-    http.addHeader("Authorization", String("Token ") + apiToken);
-
-    String json = "{\"device_id\":\"ESP32_01\", \"heart_rate\":" + String(bpm) + ", \"spo2\":" + String(spo2) + "}";
-    int httpResponseCode = http.POST(json);
+  // ----------------------------------------------------
+  // 4. ENVOI DES DONNÉES AU SERVEUR DJANGO
+  // ----------------------------------------------------
+  // On envoie les données périodiquement (ex: 5s) OU IMMÉDIATEMENT si une alerte critique est détectée.
+  if (currentMillis - lastPayloadTime >= PAYLOAD_INTERVAL || fall_detected || sos_alert) {
     
-    Serial.print("Envoi Métriques: ");
-    Serial.println(httpResponseCode);
-    http.end();
-  }
-}
+    // Seulement si le Wi-Fi est connecté
+    if(WiFi.status() == WL_CONNECTED) {
+      HTTPClient http;
+      http.begin(serverUrl);
+      http.addHeader("Content-Type", "application/json");
 
-void sendAlert(String type, String desc) {
-  // Similaire à sendMetrics mais sur le endpoint /api/alerts/
+      String macAddress = WiFi.macAddress();
+      
+      // Construction du payload JSON
+      String jsonPayload = "{";
+      jsonPayload += "\"mac_address\":\"" + macAddress + "\",";
+      jsonPayload += "\"bpm\":" + String(beatAvg) + ",";
+      jsonPayload += "\"spo2\":" + String(spo2Value) + ",";
+      jsonPayload += "\"fall_detected\":" + String(fall_detected ? "true" : "false") + ",";
+      jsonPayload += "\"sos_alert\":" + String(sos_alert ? "true" : "false");
+      jsonPayload += "}";
+
+      Serial.println("\n📡 Envoi au serveur : " + jsonPayload);
+      
+      // Envoi de la requête POST
+      int httpResponseCode = http.POST(jsonPayload);
+      
+      if (httpResponseCode > 0) {
+        Serial.print("✅ Réponse du serveur : ");
+        Serial.println(httpResponseCode); // Ex: 201 Created
+      } else {
+        Serial.print("❌ Erreur d'envoi HTTP : ");
+        Serial.println(http.errorToString(httpResponseCode).c_str());
+      }
+      
+      http.end();
+
+      // Réinitialisation des alertes volatiles après envoi réussi
+      fall_detected = false;
+      sos_alert = false;
+      
+    } else {
+      Serial.println("❌ Wi-Fi déconnecté ! Tentative de reconnexion...");
+      WiFi.reconnect();
+    }
+    
+    lastPayloadTime = millis();
+  }
 }

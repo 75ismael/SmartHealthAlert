@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "rest_framework.authtoken",
     "corsheaders",
     "health_api",
+    "rest_framework_simplejwt",
 ]
 
 MIDDLEWARE = [
@@ -103,16 +104,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-# DRF Configuration
-REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
-        "rest_framework.authentication.SessionAuthentication",
-    ],
-    "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
-    ],
-}
+
 
 # Configuration du modèle utilisateur personnalisé pour SmartHealthAlert
 AUTH_USER_MODEL = "health_api.User"
@@ -138,13 +130,20 @@ STATIC_URL = "static/"
 # CORS Configuration
 CORS_ALLOW_ALL_ORIGINS = True  # For development
 
+from datetime import timedelta
+
 # DRF Configuration
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(hours=1),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
 }

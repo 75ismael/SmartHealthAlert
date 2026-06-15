@@ -15,10 +15,24 @@ class User(AbstractUser):
         verbose_name="Téléphone de l'encadrant"
     )
 
+    totp_secret = models.CharField(
+        max_length=32,
+        blank=True,
+        null=True,
+        verbose_name="Secret TOTP (2FA)"
+    )
+
     email = models.EmailField(
         unique=True,
         blank=False,
         verbose_name="Adresse mail",
+    )
+
+    fcm_token = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        verbose_name="Token Firebase (FCM)"
     )
 
     # l'email devient l'identifiant de connexion :
@@ -66,14 +80,19 @@ class Patient(models.Model):
         verbose_name="Groupe Sanguin",
     )
 
-    # Ajout des seuils critiques
+    # Seuils critiques directement sur le patient
     min_heart_rate = models.IntegerField(
-        default=60,
+        default=50,
         verbose_name="Fréquence cardiaque minimale (BPM)",
         validators=[MinValueValidator(30), MaxValueValidator(200)]
     )
+    max_heart_rate = models.IntegerField(
+        default=120,
+        verbose_name="Fréquence cardiaque maximale (BPM)",
+        validators=[MinValueValidator(30), MaxValueValidator(220)]
+    )
     min_spo2 = models.FloatField(
-        default=95.0,
+        default=92.0,
         verbose_name="Taux d'oxygène (SpO2) minimal (%)",
         validators=[MinValueValidator(0), MaxValueValidator(100)]
     )
@@ -126,6 +145,7 @@ class Alert(models.Model):
         ("TACHYCARDIE", "Seuil Rythme Cardiaque Haut Dépassé"),
         ("BRADYCARDIE", "Seuil Rythme Cardiaque Bas Dépassé"),
         ("HYPOXIE", "Saturation Oxygène Insuffisante"),
+        ("DECONNEXION", "Perte de signal ESP32"),
     )
     SEVERITY_CHOICES = (
         ("INFO", "Information"),

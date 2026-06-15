@@ -1,146 +1,392 @@
 import React from 'react';
-import { StyleSheet, View, Text, ScrollView, Dimensions } from 'react-native';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Colors } from '@/constants/theme';
+import {
+  StyleSheet,
+  View,
+  Text,
+  ScrollView,
+  Dimensions,
+  StatusBar,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LineChart, BarChart } from 'react-native-chart-kit';
-import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Ionicons } from '@expo/vector-icons';
+import { GlassCard } from '@/components/ui/GlassCard';
 
 const { width } = Dimensions.get('window');
 
+/* ── stat cards data ─────────────────────────────────────────── */
+const WEEKLY_STATS = [
+  { label: 'Moy. BPM', value: '73', unit: 'bpm', icon: 'heart', color: '#FF3366', trend: '+2%' },
+  { label: 'SpO2 moy.', value: '97.4', unit: '%', icon: 'water', color: '#00E5FF', trend: 'Stable' },
+  { label: 'Alertes', value: '3', unit: 'cette sem.', icon: 'warning', color: '#FFB020', trend: '-1' },
+  { label: 'Chutes', value: '0', unit: 'détectées', icon: 'shield-checkmark', color: '#00E676', trend: 'OK' },
+];
+
+/* ── chart config factory ───────────────────────────────────── */
+const chartCfg = (lineColor: string) => ({
+  backgroundColor: 'transparent',
+  backgroundGradientFrom: '#0D1829',
+  backgroundGradientTo: '#0D1829',
+  decimalPlaces: 0,
+  color: (opacity = 1) => lineColor.replace('1)', `${opacity})`),
+  labelColor: (opacity = 1) => `rgba(142, 155, 179, ${opacity})`,
+  style: { borderRadius: 16 },
+  propsForDots: { r: '4', strokeWidth: '2', stroke: lineColor.replace('rgba(', '').split(',')[0] },
+  propsForBackgroundLines: { stroke: 'rgba(255,255,255,0.04)' },
+});
+
+/* ── component ──────────────────────────────────────────────── */
 export default function ReportsScreen() {
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
-
   return (
-    <ScrollView style={[styles.container, { backgroundColor: isDark ? '#000' : '#F2F2F7' }]} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: '#fff' }]}>Rapports de santé</Text>
-        <Text style={styles.subtitle}>Analyses hebdomadaires</Text>
-      </View>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <StatusBar barStyle="light-content" />
 
-      {/* Heart Rate Summary */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Moyenne du Rythme Cardiaque</Text>
-        <LineChart
-          data={{
-            labels: ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"],
-            datasets: [{ data: [72, 75, 71, 80, 74, 68, 70] }]
-          }}
-          width={width - 40}
-          height={200}
-          chartConfig={{
-            backgroundColor: '#1C1C1E',
-            backgroundGradientFrom: '#1C1C1E',
-            backgroundGradientTo: '#1C1C1E',
-            decimalPlaces: 0,
-            color: (opacity = 1) => `rgba(255, 59, 48, ${opacity})`,
-            labelColor: (opacity = 1) => `rgba(142, 142, 147, ${opacity})`,
-            style: { borderRadius: 16 },
-            propsForDots: { r: "4", strokeWidth: "2", stroke: "#FF3B30" }
-          }}
-          bezier
-          style={styles.chart}
-        />
-      </View>
-
-      {/* Activity Summary */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Activité Physique (kcal)</Text>
-        <BarChart
-          data={{
-            labels: ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"],
-            datasets: [{ data: [300, 450, 280, 500, 320, 600, 550] }]
-          }}
-          width={width - 40}
-          height={200}
-          yAxisLabel=""
-          yAxisSuffix=""
-          chartConfig={{
-            backgroundColor: '#1C1C1E',
-            backgroundGradientFrom: '#1C1C1E',
-            backgroundGradientTo: '#1C1C1E',
-            decimalPlaces: 0,
-            color: (opacity = 1) => `rgba(255, 149, 0, ${opacity})`,
-            labelColor: (opacity = 1) => `rgba(142, 142, 147, ${opacity})`,
-            style: { borderRadius: 16 },
-          }}
-          style={styles.chart}
-        />
-      </View>
-
-      {/* Insights Card */}
-      <View style={styles.insightCard}>
-        <View style={styles.insightHeader}>
-          <IconSymbol name="activity" size={20} color="#007AFF" />
-          <Text style={styles.insightTitle}>Analyse du Système</Text>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* ── Header ── */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Rapports de Santé</Text>
+          <Text style={styles.subtitle}>Analyses de la semaine en cours</Text>
         </View>
-        <Text style={styles.insightText}>
-          Votre rythme cardiaque a été 5% plus stable cette semaine par rapport à la semaine dernière. 
-          Bon travail sur votre activité physique régulière !
-        </Text>
-      </View>
 
-    </ScrollView>
+        {/* ── Stats row ── */}
+        <View style={styles.statsGrid}>
+          {WEEKLY_STATS.map((s) => (
+            <GlassCard key={s.label} style={styles.statCard}>
+              <View style={[styles.statIconBox, { backgroundColor: s.color + '18' }]}>
+                <Ionicons name={s.icon as any} size={18} color={s.color} />
+              </View>
+              <Text style={styles.statValue}>{s.value}</Text>
+              <Text style={styles.statUnit}>{s.unit}</Text>
+              <Text style={styles.statLabel}>{s.label}</Text>
+              <View style={[styles.trendBadge, { backgroundColor: s.color + '20' }]}>
+                <Text style={[styles.trendText, { color: s.color }]}>{s.trend}</Text>
+              </View>
+            </GlassCard>
+          ))}
+        </View>
+
+        {/* ── Heart Rate chart ── */}
+        <GlassCard style={styles.chartCard}>
+          <View style={styles.chartHeader}>
+            <View style={styles.chartTitleRow}>
+              <Ionicons name="heart" size={18} color="#FF3366" />
+              <Text style={styles.chartTitle}>Rythme Cardiaque Moyen</Text>
+            </View>
+            <Text style={styles.chartPeriod}>7 derniers jours</Text>
+          </View>
+
+          <LineChart
+            data={{
+              labels: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+              datasets: [{ data: [72, 75, 71, 80, 74, 68, 70] }],
+            }}
+            width={width - 80}
+            height={180}
+            yAxisSuffix=""
+            chartConfig={chartCfg('rgba(255, 51, 102, 1)')}
+            bezier
+            style={styles.chart}
+          />
+
+          {/* normal zone indicator */}
+          <View style={styles.normalZone}>
+            <View style={styles.normalDot} />
+            <Text style={styles.normalText}>Zone normale : 60 – 100 BPM</Text>
+          </View>
+        </GlassCard>
+
+        {/* ── SpO2 chart ── */}
+        <GlassCard style={styles.chartCard}>
+          <View style={styles.chartHeader}>
+            <View style={styles.chartTitleRow}>
+              <Ionicons name="water" size={18} color="#00E5FF" />
+              <Text style={styles.chartTitle}>Saturation en Oxygène (SpO2)</Text>
+            </View>
+            <Text style={styles.chartPeriod}>7 derniers jours</Text>
+          </View>
+
+          <LineChart
+            data={{
+              labels: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+              datasets: [{ data: [97, 98, 96, 98, 97, 99, 97] }],
+            }}
+            width={width - 80}
+            height={180}
+            yAxisSuffix="%"
+            chartConfig={chartCfg('rgba(0, 229, 255, 1)')}
+            bezier
+            style={styles.chart}
+          />
+        </GlassCard>
+
+        {/* ── Activity bar chart ── */}
+        <GlassCard style={styles.chartCard}>
+          <View style={styles.chartHeader}>
+            <View style={styles.chartTitleRow}>
+              <Ionicons name="flash" size={18} color="#FFB020" />
+              <Text style={styles.chartTitle}>Activité Physique</Text>
+            </View>
+            <Text style={styles.chartPeriod}>kcal estimées</Text>
+          </View>
+
+          <BarChart
+            data={{
+              labels: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+              datasets: [{ data: [300, 450, 280, 500, 320, 600, 550] }],
+            }}
+            width={width - 80}
+            height={180}
+            yAxisLabel=""
+            yAxisSuffix=""
+            chartConfig={{
+              backgroundColor: 'transparent',
+              backgroundGradientFrom: '#0D1829',
+              backgroundGradientTo: '#0D1829',
+              decimalPlaces: 0,
+              color: (opacity = 1) => `rgba(255, 176, 32, ${opacity})`,
+              labelColor: (opacity = 1) => `rgba(142, 155, 179, ${opacity})`,
+              style: { borderRadius: 16 },
+              propsForBackgroundLines: { stroke: 'rgba(255,255,255,0.04)' },
+            }}
+            style={styles.chart}
+          />
+        </GlassCard>
+
+        {/* ── AI Insight card ── */}
+        <GlassCard style={styles.insightCard}>
+          <View style={styles.insightHeader}>
+            <View style={styles.insightIconBox}>
+              <Ionicons name="sparkles" size={20} color="#00E5FF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.insightTitle}>Analyse Système</Text>
+              <Text style={styles.insightBadge}>Cette semaine</Text>
+            </View>
+          </View>
+          <Text style={styles.insightText}>
+            Le rythme cardiaque a été{' '}
+            <Text style={{ color: '#00E676', fontWeight: '700' }}>5% plus stable</Text>
+            {' '}cette semaine par rapport à la semaine dernière.{'\n\n'}
+            Aucune chute ni alerte critique détectée. Le niveau de SpO2 reste
+            dans la{' '}
+            <Text style={{ color: '#00E5FF', fontWeight: '700' }}>plage optimale (96–100%)</Text>.
+          </Text>
+
+          <View style={styles.insightDivider} />
+
+          <View style={styles.insightStatsRow}>
+            <View style={styles.insightStat}>
+              <Text style={styles.insightStatVal}>7j</Text>
+              <Text style={styles.insightStatLabel}>Sans alerte critique</Text>
+            </View>
+            <View style={styles.insightStatSep} />
+            <View style={styles.insightStat}>
+              <Text style={styles.insightStatVal}>100%</Text>
+              <Text style={styles.insightStatLabel}>Connectivité bracelet</Text>
+            </View>
+            <View style={styles.insightStatSep} />
+            <View style={styles.insightStat}>
+              <Text style={styles.insightStatVal}>∅ 73</Text>
+              <Text style={styles.insightStatLabel}>BPM hebdomadaire</Text>
+            </View>
+          </View>
+        </GlassCard>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
+/* ── Styles ─────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
+    backgroundColor: '#0A0E17',
   },
-  content: {
-    paddingTop: 60,
-    paddingBottom: 100,
-  },
-  header: {
+  scrollContent: {
     paddingHorizontal: 20,
-    marginBottom: 25,
+    paddingTop: 12,
+    paddingBottom: 120,
+  },
+
+  /* header */
+  header: {
+    marginBottom: 24,
   },
   title: {
-    fontSize: 28,
-    fontWeight: 'bold',
+    fontSize: 32,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.5,
   },
   subtitle: {
-    fontSize: 16,
-    color: '#8E8E93',
+    fontSize: 15,
+    color: '#8E9BB3',
     marginTop: 4,
   },
-  section: {
-    marginHorizontal: 20,
-    marginBottom: 30,
+
+  /* stats grid */
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 20,
   },
-  sectionTitle: {
-    fontSize: 16,
-    color: '#fff',
+  statCard: {
+    width: (width - 52) / 2,
+    padding: 16,
+    alignItems: 'flex-start',
+  },
+  statIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  statValue: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    lineHeight: 32,
+  },
+  statUnit: {
+    fontSize: 12,
+    color: '#8E9BB3',
+    marginTop: 2,
+  },
+  statLabel: {
+    fontSize: 12,
+    color: '#8E9BB3',
+    marginTop: 8,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  trendBadge: {
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  trendText: {
+    fontSize: 11,
     fontWeight: '700',
-    marginBottom: 15,
+  },
+
+  /* chart card */
+  chartCard: {
+    marginBottom: 16,
+    padding: 20,
+  },
+  chartHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  chartTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  chartTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  chartPeriod: {
+    fontSize: 12,
+    color: '#8E9BB3',
   },
   chart: {
-    borderRadius: 20,
+    borderRadius: 14,
+    marginLeft: -10,
   },
+  normalZone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    gap: 6,
+  },
+  normalDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#00E676',
+  },
+  normalText: {
+    fontSize: 12,
+    color: '#8E9BB3',
+  },
+
+  /* insight card */
   insightCard: {
-    backgroundColor: '#1C1C1E',
-    marginHorizontal: 20,
     padding: 20,
-    borderRadius: 24,
-    borderLeftWidth: 4,
-    borderLeftColor: '#007AFF',
   },
   insightHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    gap: 14,
+    marginBottom: 14,
+  },
+  insightIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   insightTitle: {
-    color: '#fff',
     fontSize: 16,
     fontWeight: '700',
-    marginLeft: 10,
+    color: '#FFFFFF',
+  },
+  insightBadge: {
+    fontSize: 12,
+    color: '#8E9BB3',
+    marginTop: 2,
   },
   insightText: {
-    color: '#8E8E93',
     fontSize: 14,
-    lineHeight: 20,
+    color: '#8E9BB3',
+    lineHeight: 22,
+  },
+  insightDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    marginVertical: 16,
+  },
+  insightStatsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  insightStat: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  insightStatSep: {
+    width: 1,
+    height: 32,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  insightStatVal: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginBottom: 4,
+  },
+  insightStatLabel: {
+    fontSize: 10,
+    color: '#8E9BB3',
+    textAlign: 'center',
+    letterSpacing: 0.2,
   },
 });

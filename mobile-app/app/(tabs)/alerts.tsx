@@ -1,148 +1,276 @@
-import React from 'react';
-import { StyleSheet, View, Text, FlatList, TouchableOpacity } from 'react-native';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Colors } from '@/constants/theme';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { ThemedText } from '@/components/themed-text';
+import React, { useState } from 'react';
+import {
+  StyleSheet,
+  View,
+  Text,
+  FlatList,
+  TouchableOpacity,
+  SafeAreaView,
+  StatusBar,
+} from 'react-native';
+import { GlassCard } from '@/components/ui/GlassCard';
+import { useHealth } from '@/context/HealthContext';
+import { useCustomTheme } from '@/context/ThemeContext';
 
+/* ──────────────────────────── mock data ──────────────────────────── */
 const ALERTS_DATA = [
-  { id: '1', type: 'FALL', title: 'Chute Détectée', time: '10:45', date: 'Aujourd\'hui', severity: 'CRITICAL', status: 'Non résolu' },
-  { id: '2', type: 'LOW_HR', title: 'Rythme Cardiaque Faible', time: '08:20', date: 'Aujourd\'hui', severity: 'WARNING', status: 'Résolu' },
-  { id: '3', type: 'HIGH_HR', title: 'Rythme Cardiaque Élevé', time: '22:15', date: 'Hier', severity: 'WARNING', status: 'Résolu' },
-  { id: '4', type: 'LOW_SPO2', title: 'SpO2 Faible (88%)', time: '15:30', date: '10 Mai', severity: 'CRITICAL', status: 'Résolu' },
+  {
+    id: '1',
+    type: 'FALL',
+    title: 'Chute Détectée',
+    time: '10:45',
+    date: "Aujourd'hui",
+    severity: 'CRITICAL',
+    status: 'LEVEE',
+  },
+  {
+    id: '2',
+    type: 'LOW_HR',
+    title: 'Rythme Cardiaque Faible',
+    time: '08:20',
+    date: "Aujourd'hui",
+    severity: 'WARNING',
+    status: 'TRAITEE',
+  },
+  {
+    id: '3',
+    type: 'HIGH_HR',
+    title: 'Rythme Cardiaque Élevé',
+    time: '22:15',
+    date: 'Hier',
+    severity: 'WARNING',
+    status: 'TRAITEE',
+  },
+  {
+    id: '4',
+    type: 'LOW_SPO2',
+    title: 'SpO2 Faible (88%)',
+    time: '15:30',
+    date: '10 Mai',
+    severity: 'CRITICAL',
+    status: 'IGNOREE',
+  },
+  {
+    id: '5',
+    type: 'TEMP_HIGH',
+    title: 'Température Élevée',
+    time: '13:10',
+    date: '09 Mai',
+    severity: 'INFO',
+    status: 'TRAITEE',
+  },
 ];
 
-const SEVERITY_COLORS = {
-  CRITICAL: '#FF3B30',
-  WARNING: '#FF9500',
-  INFO: '#007AFF',
+/* ──────────────────────── severity palette ────────────────────────── */
+const SEVERITY_CONFIG: Record<string, { bg: string; label: string }> = {
+  CRITICAL: { bg: '#FF3366', label: 'Critique' },
+  WARNING:  { bg: '#FFB020', label: 'Attention' },
+  INFO:     { bg: '#00E5FF', label: 'Info' },
 };
 
-export default function AlertsScreen() {
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme ?? 'light'];
+/* ──────────────────────── status palette ──────────────────────────── */
+const STATUS_CONFIG: Record<string, { bg: string; text: string }> = {
+  LEVEE:   { bg: 'rgba(255, 51, 102, 0.15)', text: '#FF3366' },
+  TRAITEE: { bg: 'rgba(0, 230, 118, 0.15)',  text: '#00E676' },
+  IGNOREE: { bg: 'rgba(142, 155, 179, 0.15)', text: '#8E9BB3' },
+};
 
-  const renderItem = ({ item }: { item: typeof ALERTS_DATA[0] }) => (
-    <TouchableOpacity style={[styles.alertItem, { backgroundColor: colorScheme === 'dark' ? '#1C1C1E' : 'white' }]}>
-      <View style={[styles.severityBar, { backgroundColor: SEVERITY_COLORS[item.severity as keyof typeof SEVERITY_COLORS] }]} />
-      <View style={styles.alertMain}>
-        <View style={styles.alertHeader}>
-          <Text style={[styles.alertTitle, { color: theme.text }]}>{item.title}</Text>
-          <Text style={styles.alertDate}>{item.date}, {item.time}</Text>
-        </View>
-        <View style={styles.alertFooter}>
-          <View style={[styles.statusBadge, { backgroundColor: item.status === 'Résolu' ? '#34C75920' : '#FF3B3020' }]}>
-            <Text style={[styles.statusText, { color: item.status === 'Résolu' ? '#34C759' : '#FF3B30' }]}>{item.status}</Text>
+/* ──────────────────────── component ──────────────────────────────── */
+export default function AlertsScreen() {
+  const { alerts } = useHealth();
+  const { theme } = useCustomTheme();
+  
+  const displayAlerts = alerts && alerts.length > 0 
+    ? alerts.map((a: any) => ({
+        id: String(a.id),
+        type: a.type,
+        title: a.title || a.type,
+        time: new Date(a.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        date: new Date(a.created_at).toLocaleDateString(),
+        severity: a.severity || 'WARNING',
+        status: a.status || 'NON_TRAITEE'
+      }))
+    : ALERTS_DATA;
+
+  const renderItem = ({ item }: { item: any }) => {
+    const severity = SEVERITY_CONFIG[item.severity] ?? SEVERITY_CONFIG.INFO;
+    const status   = STATUS_CONFIG[item.status]     ?? STATUS_CONFIG.IGNOREE;
+
+    return (
+      <GlassCard style={styles.card}>
+        <View style={styles.topRow}>
+          <View style={[styles.severityBadge, { backgroundColor: severity.bg }]}>
+            <Text style={styles.severityText}>{severity.label}</Text>
           </View>
-          <TouchableOpacity>
-            <Text style={styles.actionText}>Détails</Text>
+          <Text style={[styles.timestamp, { color: theme.subtext }]}>
+            {item.date}, {item.time}
+          </Text>
+        </View>
+
+        <Text style={[styles.alertTitle, { color: theme.text }]}>{item.title}</Text>
+
+        <Text style={[styles.alertType, { color: theme.subtext }]}>{item.type.replace(/_/g, ' ')}</Text>
+
+        <View style={styles.bottomRow}>
+          <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
+            <Text style={[styles.statusText, { color: status.text }]}>
+              {item.status}
+            </Text>
+          </View>
+          <TouchableOpacity activeOpacity={0.7}>
+            <Text style={[styles.detailLink, { color: theme.accentColor }]}>Voir détails →</Text>
           </TouchableOpacity>
         </View>
-      </View>
-    </TouchableOpacity>
+      </GlassCard>
+    );
+  };
+
+  const EmptyState = () => (
+    <View style={styles.emptyContainer}>
+      <Text style={styles.emptyIcon}>🔔</Text>
+      <Text style={[styles.emptyTitle, { color: theme.text }]}>Aucune alerte</Text>
+      <Text style={[styles.emptySubtitle, { color: theme.subtext }]}>
+        Tout semble normal pour le moment.
+      </Text>
+    </View>
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
+      <StatusBar barStyle={theme.isDark ? 'light-content' : 'dark-content'} />
       <View style={styles.header}>
-        <ThemedText type="title">Historique des Alertes</ThemedText>
-        <TouchableOpacity style={styles.filterButton}>
-          <IconSymbol name="activity" size={18} color="#007AFF" />
-          <Text style={styles.filterText}>Filtrer</Text>
-        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>🚨 Alertes</Text>
+        <Text style={[styles.headerSubtitle, { color: theme.subtext }]}>Notifications critiques</Text>
       </View>
+
       <FlatList
-        data={ALERTS_DATA}
+        data={displayAlerts}
         renderItem={renderItem}
-        keyExtractor={item => item.id}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        ListEmptyComponent={<EmptyState />}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
+/* ──────────────────────────── styles ─────────────────────────────── */
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    paddingTop: 60,
+    backgroundColor: '#0A0E17',
   },
+
+  /* header */
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 20,
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 20,
   },
-  filterButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#007AFF10',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+  headerTitle: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
   },
-  filterText: {
-    marginLeft: 6,
-    color: '#007AFF',
-    fontWeight: '600',
+  headerSubtitle: {
     fontSize: 14,
+    color: '#8E9BB3',
+    marginTop: 4,
   },
+
+  /* list */
   listContent: {
     paddingHorizontal: 20,
-    paddingBottom: 100,
+    paddingBottom: 120,
   },
-  alertItem: {
-    flexDirection: 'row',
-    borderRadius: 16,
-    marginBottom: 12,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-    elevation: 1,
+
+  /* card */
+  card: {
+    marginBottom: 16,
   },
-  severityBar: {
-    width: 6,
-  },
-  alertMain: {
-    flex: 1,
-    padding: 16,
-  },
-  alertHeader: {
+
+  /* top row */
+  topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 10,
+    alignItems: 'center',
+    marginBottom: 12,
   },
-  alertTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    flex: 1,
-    marginRight: 10,
+  severityBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 20,
   },
-  alertDate: {
+  severityText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  timestamp: {
     fontSize: 12,
-    color: '#8E8E93',
+    color: '#8E9BB3',
   },
-  alertFooter: {
+
+  /* body */
+  alertTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 4,
+  },
+  alertType: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#8E9BB3',
+    marginBottom: 16,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+
+  /* bottom row */
+  bottomRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 12,
   },
   statusText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
+    letterSpacing: 0.4,
   },
-  actionText: {
-    color: '#007AFF',
+  detailLink: {
+    fontSize: 13,
     fontWeight: '600',
+    color: '#00E5FF',
+  },
+
+  /* empty state */
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 100,
+  },
+  emptyIcon: {
+    fontSize: 48,
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 6,
+  },
+  emptySubtitle: {
     fontSize: 14,
+    color: '#8E9BB3',
   },
 });

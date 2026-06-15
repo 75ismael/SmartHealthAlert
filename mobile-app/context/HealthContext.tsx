@@ -8,6 +8,7 @@ export function HealthProvider({ children }: { children: React.ReactNode }) {
   const [metrics, setMetrics] = useState<any[]>([]);
   const [alerts, setAlerts] = useState<any[]>([]);
   const [device, setDevice] = useState<any>(null);
+  const [user, setUser] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const login = async (username, password) => {
@@ -27,14 +28,16 @@ export function HealthProvider({ children }: { children: React.ReactNode }) {
   const refreshData = async () => {
     if (!token) return;
     try {
-      const [m, a, d] = await Promise.all([
+      const [m, a, d, u] = await Promise.all([
         api.getMetrics(token),
         api.getAlerts(token),
-        api.getDevices(token)
+        api.getDevices(token),
+        api.getMe(token)
       ]);
       setMetrics(m);
       setAlerts(a);
       setDevice(d[0]);
+      setUser(u);
     } catch (error) {
       console.error('Data refresh error:', error);
     }
@@ -50,7 +53,7 @@ export function HealthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <HealthContext.Provider value={{ 
-      token, metrics, alerts, device, isLoading, login, refreshData 
+      token, metrics, alerts, device, user, setUser, isLoading, login, refreshData 
     }}>
       {children}
     </HealthContext.Provider>
