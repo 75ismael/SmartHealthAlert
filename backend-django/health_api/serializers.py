@@ -62,6 +62,7 @@ class PatientSerializer(serializers.ModelSerializer):
 
     # Lecture des détails imbriqués
     supervisors = UserSerializer(many=True, read_only=True)
+    device = DeviceSerializer(read_only=True)
 
     # Champ d'écriture personnalisé pour injecter l'adresse MAC et les seuils à la création
     mac_address_assigned = serializers.CharField(write_only=True, required=False)

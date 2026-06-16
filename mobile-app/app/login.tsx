@@ -23,15 +23,16 @@ export default function LoginScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
 
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [secureEntry, setSecureEntry] = useState(true);
 
   const handleLogin = async () => {
-    if (username && password) {
-      const success = await login(username, password);
-      if (success) {
-        router.replace('/(tabs)');
+    if (email && password) {
+      const data = await login(email, password);
+      if (data?.success) {
+        // Au lieu de rediriger directement vers (tabs), on passe à l'étape TOTP
+        router.push({ pathname: '/totp', params: { tempToken: data.token } });
       } else {
         alert('Échec de la connexion. Vérifiez vos identifiants.');
       }
@@ -58,27 +59,28 @@ export default function LoginScreen() {
 
           <Text style={styles.title}>SmartHealthAlert</Text>
           <Text style={styles.subtitle}>
-            Surveillance médicale en temps réel
+            Espace Encadrant & Médecin
           </Text>
         </View>
 
         {/* ── Form ── */}
         <View style={styles.form}>
-          {/* Username */}
+          {/* Email */}
           <View style={styles.inputContainer}>
             <Ionicons
-              name="person-outline"
+              name="mail-outline"
               size={20}
               color="rgba(255,255,255,0.4)"
               style={styles.inputIcon}
             />
             <TextInput
               style={styles.input}
-              placeholder="Nom d'utilisateur"
+              placeholder="Adresse email"
               placeholderTextColor="rgba(255,255,255,0.3)"
-              value={username}
-              onChangeText={setUsername}
+              value={email}
+              onChangeText={setEmail}
               autoCapitalize="none"
+              keyboardType="email-address"
             />
           </View>
 

@@ -6,11 +6,15 @@ import {
   ScrollView,
   Dimensions,
   StatusBar,
+  TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LineChart, BarChart } from 'react-native-chart-kit';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { useCustomTheme } from '@/context/ThemeContext';
+import { useHealth } from '@/context/HealthContext';
+import { useRouter } from 'expo-router';
 
 const { width } = Dimensions.get('window');
 
@@ -37,9 +41,13 @@ const chartCfg = (lineColor: string) => ({
 
 /* ── component ──────────────────────────────────────────────── */
 export default function ReportsScreen() {
+  const { theme, accentColor } = useCustomTheme();
+  const { patients } = useHealth();
+  const router = useRouter();
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar barStyle="light-content" />
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
+      <StatusBar barStyle={theme.isDark ? 'light-content' : 'dark-content'} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -47,20 +55,38 @@ export default function ReportsScreen() {
       >
         {/* ── Header ── */}
         <View style={styles.header}>
-          <Text style={styles.title}>Rapports de Santé</Text>
-          <Text style={styles.subtitle}>Analyses de la semaine en cours</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Rapports de Santé</Text>
+          <Text style={[styles.subtitle, { color: theme.subtext }]}>Analyses de la semaine en cours</Text>
         </View>
 
-        {/* ── Stats row ── */}
+        {(!patients || patients.length === 0) ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="bar-chart-outline" size={60} color={theme.subtext} style={{ marginBottom: 20 }} />
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>Aucun rapport</Text>
+            <Text style={[styles.emptySubtitle, { color: theme.subtext }]}>
+              Ajoutez un patient pour commencer à collecter des données et générer des rapports.
+            </Text>
+            <TouchableOpacity 
+              style={[styles.emptyButton, { borderColor: accentColor }]}
+              onPress={() => router.navigate('/add-patient')}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="add-circle-outline" size={20} color={theme.text} style={{ marginRight: 8 }} />
+              <Text style={[styles.emptyButtonText, { color: theme.text }]}>Ajouter un patient</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <>
+            {/* ── Stats row ── */}
         <View style={styles.statsGrid}>
           {WEEKLY_STATS.map((s) => (
             <GlassCard key={s.label} style={styles.statCard}>
               <View style={[styles.statIconBox, { backgroundColor: s.color + '18' }]}>
                 <Ionicons name={s.icon as any} size={18} color={s.color} />
               </View>
-              <Text style={styles.statValue}>{s.value}</Text>
-              <Text style={styles.statUnit}>{s.unit}</Text>
-              <Text style={styles.statLabel}>{s.label}</Text>
+              <Text style={[styles.statValue, { color: theme.text }]}>{s.value}</Text>
+              <Text style={[styles.statUnit, { color: theme.subtext }]}>{s.unit}</Text>
+              <Text style={[styles.statLabel, { color: theme.subtext }]}>{s.label}</Text>
               <View style={[styles.trendBadge, { backgroundColor: s.color + '20' }]}>
                 <Text style={[styles.trendText, { color: s.color }]}>{s.trend}</Text>
               </View>
@@ -73,9 +99,9 @@ export default function ReportsScreen() {
           <View style={styles.chartHeader}>
             <View style={styles.chartTitleRow}>
               <Ionicons name="heart" size={18} color="#FF3366" />
-              <Text style={styles.chartTitle}>Rythme Cardiaque Moyen</Text>
+              <Text style={[styles.chartTitle, { color: theme.text }]}>Rythme Cardiaque Moyen</Text>
             </View>
-            <Text style={styles.chartPeriod}>7 derniers jours</Text>
+            <Text style={[styles.chartPeriod, { color: theme.subtext }]}>7 derniers jours</Text>
           </View>
 
           <LineChart
@@ -103,9 +129,9 @@ export default function ReportsScreen() {
           <View style={styles.chartHeader}>
             <View style={styles.chartTitleRow}>
               <Ionicons name="water" size={18} color="#00E5FF" />
-              <Text style={styles.chartTitle}>Saturation en Oxygène (SpO2)</Text>
+              <Text style={[styles.chartTitle, { color: theme.text }]}>Saturation en Oxygène (SpO2)</Text>
             </View>
-            <Text style={styles.chartPeriod}>7 derniers jours</Text>
+            <Text style={[styles.chartPeriod, { color: theme.subtext }]}>7 derniers jours</Text>
           </View>
 
           <LineChart
@@ -127,9 +153,9 @@ export default function ReportsScreen() {
           <View style={styles.chartHeader}>
             <View style={styles.chartTitleRow}>
               <Ionicons name="flash" size={18} color="#FFB020" />
-              <Text style={styles.chartTitle}>Activité Physique</Text>
+              <Text style={[styles.chartTitle, { color: theme.text }]}>Activité Physique</Text>
             </View>
-            <Text style={styles.chartPeriod}>kcal estimées</Text>
+            <Text style={[styles.chartPeriod, { color: theme.subtext }]}>kcal estimées</Text>
           </View>
 
           <BarChart
@@ -162,11 +188,11 @@ export default function ReportsScreen() {
               <Ionicons name="sparkles" size={20} color="#00E5FF" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.insightTitle}>Analyse Système</Text>
-              <Text style={styles.insightBadge}>Cette semaine</Text>
+              <Text style={[styles.insightTitle, { color: theme.text }]}>Analyse Système</Text>
+              <Text style={[styles.insightBadge, { color: theme.subtext }]}>Cette semaine</Text>
             </View>
           </View>
-          <Text style={styles.insightText}>
+          <Text style={[styles.insightText, { color: theme.subtext }]}>
             Le rythme cardiaque a été{' '}
             <Text style={{ color: '#00E676', fontWeight: '700' }}>5% plus stable</Text>
             {' '}cette semaine par rapport à la semaine dernière.{'\n\n'}
@@ -179,21 +205,23 @@ export default function ReportsScreen() {
 
           <View style={styles.insightStatsRow}>
             <View style={styles.insightStat}>
-              <Text style={styles.insightStatVal}>7j</Text>
-              <Text style={styles.insightStatLabel}>Sans alerte critique</Text>
+              <Text style={[styles.insightStatVal, { color: theme.text }]}>7j</Text>
+              <Text style={[styles.insightStatLabel, { color: theme.subtext }]}>Sans alerte critique</Text>
             </View>
             <View style={styles.insightStatSep} />
             <View style={styles.insightStat}>
-              <Text style={styles.insightStatVal}>100%</Text>
-              <Text style={styles.insightStatLabel}>Connectivité bracelet</Text>
+              <Text style={[styles.insightStatVal, { color: theme.text }]}>100%</Text>
+              <Text style={[styles.insightStatLabel, { color: theme.subtext }]}>Connectivité bracelet</Text>
             </View>
             <View style={styles.insightStatSep} />
             <View style={styles.insightStat}>
-              <Text style={styles.insightStatVal}>∅ 73</Text>
-              <Text style={styles.insightStatLabel}>BPM hebdomadaire</Text>
+              <Text style={[styles.insightStatVal, { color: theme.text }]}>∅ 73</Text>
+              <Text style={[styles.insightStatLabel, { color: theme.subtext }]}>BPM hebdomadaire</Text>
             </View>
-          </View>
-        </GlassCard>
+            </View>
+          </GlassCard>
+        </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -203,12 +231,44 @@ export default function ReportsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0A0E17',
   },
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 120,
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 80,
+    paddingHorizontal: 20,
+  },
+  emptyEmoji: {
+    fontSize: 60,
+    marginBottom: 20,
+  },
+  emptyTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    marginBottom: 10,
+  },
+  emptySubtitle: {
+    fontSize: 15,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 24,
+  },
+  emptyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  emptyButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
   },
 
   /* header */

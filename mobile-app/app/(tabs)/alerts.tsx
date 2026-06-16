@@ -7,60 +7,14 @@ import {
   TouchableOpacity,
   SafeAreaView,
   StatusBar,
+  Alert,
 } from 'react-native';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { useHealth } from '@/context/HealthContext';
 import { useCustomTheme } from '@/context/ThemeContext';
+import { Ionicons } from '@expo/vector-icons';
 
-/* ──────────────────────────── mock data ──────────────────────────── */
-const ALERTS_DATA = [
-  {
-    id: '1',
-    type: 'FALL',
-    title: 'Chute Détectée',
-    time: '10:45',
-    date: "Aujourd'hui",
-    severity: 'CRITICAL',
-    status: 'LEVEE',
-  },
-  {
-    id: '2',
-    type: 'LOW_HR',
-    title: 'Rythme Cardiaque Faible',
-    time: '08:20',
-    date: "Aujourd'hui",
-    severity: 'WARNING',
-    status: 'TRAITEE',
-  },
-  {
-    id: '3',
-    type: 'HIGH_HR',
-    title: 'Rythme Cardiaque Élevé',
-    time: '22:15',
-    date: 'Hier',
-    severity: 'WARNING',
-    status: 'TRAITEE',
-  },
-  {
-    id: '4',
-    type: 'LOW_SPO2',
-    title: 'SpO2 Faible (88%)',
-    time: '15:30',
-    date: '10 Mai',
-    severity: 'CRITICAL',
-    status: 'IGNOREE',
-  },
-  {
-    id: '5',
-    type: 'TEMP_HIGH',
-    title: 'Température Élevée',
-    time: '13:10',
-    date: '09 Mai',
-    severity: 'INFO',
-    status: 'TRAITEE',
-  },
-];
-
+/* ──────────────────────────── (no local mock data) ──────────────────────────── */
 /* ──────────────────────── severity palette ────────────────────────── */
 const SEVERITY_CONFIG: Record<string, { bg: string; label: string }> = {
   CRITICAL: { bg: '#FF3366', label: 'Critique' },
@@ -80,17 +34,15 @@ export default function AlertsScreen() {
   const { alerts } = useHealth();
   const { theme } = useCustomTheme();
   
-  const displayAlerts = alerts && alerts.length > 0 
-    ? alerts.map((a: any) => ({
-        id: String(a.id),
-        type: a.type,
-        title: a.title || a.type,
-        time: new Date(a.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        date: new Date(a.created_at).toLocaleDateString(),
-        severity: a.severity || 'WARNING',
-        status: a.status || 'NON_TRAITEE'
-      }))
-    : ALERTS_DATA;
+  const displayAlerts = (alerts || []).map((a: any) => ({
+    id: String(a.id),
+    type: a.type,
+    title: a.title || a.type,
+    time: new Date(a.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    date: new Date(a.created_at).toLocaleDateString(),
+    severity: a.severity || 'WARNING',
+    status: a.status || 'NON_TRAITEE'
+  }));
 
   const renderItem = ({ item }: { item: any }) => {
     const severity = SEVERITY_CONFIG[item.severity] ?? SEVERITY_CONFIG.INFO;
@@ -117,7 +69,16 @@ export default function AlertsScreen() {
               {item.status}
             </Text>
           </View>
-          <TouchableOpacity activeOpacity={0.7}>
+          <TouchableOpacity 
+            activeOpacity={0.7}
+            onPress={() => {
+              Alert.alert(
+                item.title,
+                `Type : ${item.type.replace(/_/g, ' ')}\nDate : ${item.date} à ${item.time}\nSévérité : ${item.severity}\nStatut : ${item.status}`,
+                [{ text: 'Fermer', style: 'cancel' }]
+              );
+            }}
+          >
             <Text style={[styles.detailLink, { color: theme.accentColor }]}>Voir détails →</Text>
           </TouchableOpacity>
         </View>
@@ -127,7 +88,7 @@ export default function AlertsScreen() {
 
   const EmptyState = () => (
     <View style={styles.emptyContainer}>
-      <Text style={styles.emptyIcon}>🔔</Text>
+      <Ionicons name="notifications-off-outline" size={48} color={theme.subtext} style={{ marginBottom: 16 }} />
       <Text style={[styles.emptyTitle, { color: theme.text }]}>Aucune alerte</Text>
       <Text style={[styles.emptySubtitle, { color: theme.subtext }]}>
         Tout semble normal pour le moment.
@@ -139,7 +100,10 @@ export default function AlertsScreen() {
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
       <StatusBar barStyle={theme.isDark ? 'light-content' : 'dark-content'} />
       <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>🚨 Alertes</Text>
+        <View style={styles.headerTitleRow}>
+          <Ionicons name="alert-circle-outline" size={28} color={theme.text} />
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Alertes</Text>
+        </View>
         <Text style={[styles.headerSubtitle, { color: theme.subtext }]}>Notifications critiques</Text>
       </View>
 
@@ -167,6 +131,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: 20,
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   headerTitle: {
     fontSize: 30,

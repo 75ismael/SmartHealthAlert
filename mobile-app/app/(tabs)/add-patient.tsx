@@ -18,6 +18,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { useCustomTheme } from '@/context/ThemeContext';
+import { useHealth } from '@/context/HealthContext';
+import { api } from '@/services/api';
 
 /* ── blood types ─────────────────────────────────────────────── */
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
@@ -48,7 +50,7 @@ function StyledInput({
   theme: any;
 }) {
   return (
-    <View style={[styles.inputContainer, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.02)', borderColor: theme.border }]}>
+    <View style={[styles.inputContainer, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#FFFFFF', borderColor: theme.isDark ? theme.border : 'rgba(0,0,0,0.12)' }]}>
       <Ionicons
         name={icon as any}
         size={18}
@@ -58,7 +60,7 @@ function StyledInput({
       <TextInput
         style={[styles.input, { color: theme.text }]}
         placeholder={placeholder}
-        placeholderTextColor={theme.isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.3)'}
+        placeholderTextColor={theme.isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.45)'}
         value={value}
         onChangeText={onChangeText}
         keyboardType={keyboardType}
@@ -71,6 +73,9 @@ function StyledInput({
 /* ── main component ──────────────────────────────────────────── */
 export default function AddPatientScreen() {
   const { theme, accentColor } = useCustomTheme();
+  const isAccentLight = ['#00E5FF', '#00E676', '#FF9500'].includes(accentColor);
+  const btnContentColor = isAccentLight ? '#0A0E17' : '#FFFFFF';
+
   const [firstname, setFirstname]       = useState('');
   const [lastname, setLastname]         = useState('');
   const [birthDate, setBirthDate]       = useState('');
@@ -80,6 +85,7 @@ export default function AddPatientScreen() {
   const [maxHeartRate, setMaxHeartRate] = useState('');
   const [minSpo2, setMinSpo2]           = useState('');
   const router = useRouter();
+  const { token, refreshData } = useHealth();
 
   const handleCreatePatient = async () => {
     if (!firstname || !lastname || !birthDate || !bloodType || !macAddress || !minHeartRate || !maxHeartRate || !minSpo2) {
@@ -88,12 +94,11 @@ export default function AddPatientScreen() {
     }
 
     const patientData = {
-      id: Date.now().toString(),
       firstname_pat: firstname,
       lastname_pat: lastname,
       date_of_birth: birthDate,
       blood_type: bloodType,
-      device_mac: macAddress,
+      mac_address_assigned: macAddress,
       threshold_config: {
         min_heart_rate: Number(minHeartRate),
         max_heart_rate: Number(maxHeartRate),
@@ -101,24 +106,20 @@ export default function AddPatientScreen() {
       },
     };
 
-    const patientExists = patients.some(
-      (p) =>
-        p.firstname_pat.toLowerCase() === firstname.toLowerCase() &&
-        p.lastname_pat.toLowerCase()  === lastname.toLowerCase()  &&
-        p.date_of_birth === birthDate,
-    );
-
-    if (patientExists) {
-      Alert.alert('Doublon', 'Ce patient est déjà enregistré.');
-      return;
+    try {
+      await api.createPatient(token, patientData);
+      if (refreshData) {
+        await refreshData(token);
+      }
+      Alert.alert('Patient créé ✅', `${firstname} ${lastname} a été enregistré.`, [
+        { text: 'OK', onPress: () => router.push('/(tabs)/patients') },
+      ]);
+      // Reset form
+      setFirstname(''); setLastname(''); setBirthDate(''); setBloodType('');
+      setMacAddress(''); setMinHeartRate(''); setMaxHeartRate(''); setMinSpo2('');
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible de créer le patient. (Doublon ou serveur indisponible)');
     }
-
-    patients.push(patientData);
-    await AsyncStorage.setItem('patients', JSON.stringify(patients));
-
-    Alert.alert('Patient créé ✅', `${firstname} ${lastname} a été enregistré.`, [
-      { text: 'OK', onPress: () => router.push('/(tabs)/patients') },
-    ]);
   };
 
   return (
@@ -180,7 +181,7 @@ export default function AddPatientScreen() {
                   key={bt}
                   style={[
                     styles.bloodChip,
-                    { borderColor: theme.border, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)' },
+                    { borderColor: theme.isDark ? theme.border : 'rgba(0,0,0,0.12)', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.04)' : '#FFFFFF' },
                     bloodType === bt && {
                       backgroundColor: BLOOD_COLORS[bt],
                       borderColor: BLOOD_COLORS[bt],
@@ -273,8 +274,8 @@ export default function AddPatientScreen() {
             onPress={handleCreatePatient}
             activeOpacity={0.85}
           >
-            <Ionicons name="checkmark-circle" size={20} color={theme.isDark ? "#0A0E17" : "#FFFFFF"} style={{ marginRight: 8 }} />
-            <Text style={[styles.createButtonText, { color: theme.isDark ? "#0A0E17" : "#FFFFFF" }]}>Créer le patient</Text>
+            <Ionicons name="checkmark-circle" size={20} color={btnContentColor} style={{ marginRight: 8 }} />
+            <Text style={[styles.createButtonText, { color: btnContentColor }]}>Créer le patient</Text>
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>

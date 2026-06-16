@@ -7,11 +7,15 @@ import {
   StyleSheet,
   Alert,
   TouchableOpacity,
-  SafeAreaView,
+  StatusBar,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCustomTheme } from '@/context/ThemeContext';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { patients } from '../../data/patients';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { useHealth } from '@/context/HealthContext';
+import { api } from '@/services/api';
+import { Ionicons } from '@expo/vector-icons';
 
 /* ────────────────── blood‑type palette ───────────────────────────── */
 const BLOOD_COLORS: Record<string, string> = {
@@ -28,27 +32,22 @@ const BLOOD_COLORS: Record<string, string> = {
 /* ──────────────────────── component ──────────────────────────────── */
 export default function PatientsScreen() {
   const router = useRouter();
+  const { theme, accentColor } = useCustomTheme();
 
+  const { token, refreshData } = useHealth();
   const [patientList, setPatientList] = React.useState<any[]>([]);
 
-  /* ── load patients from AsyncStorage on focus ── */
+  /* ── load patients from API on focus ── */
   useFocusEffect(
     React.useCallback(() => {
       const loadPatients = async () => {
-        const savedPatients = await AsyncStorage.getItem('patients');
-
-        if (savedPatients) {
-          const parsedPatients = JSON.parse(savedPatients);
-
-          patients.length = 0;
-          patients.push(...parsedPatients);
-
-          setPatientList(parsedPatients);
-        }
+        if (!token) return;
+        const pts = await api.getPatients(token);
+        setPatientList(pts);
       };
 
       loadPatients();
-    }, []),
+    }, [token]),
   );
 
   /* ── delete handler ── */
@@ -62,18 +61,11 @@ export default function PatientsScreen() {
           text: 'Supprimer',
           style: 'destructive',
           onPress: async () => {
-            const index = patients.findIndex((p) => p.id === patientId);
-
-            if (index !== -1) {
-              patients.splice(index, 1);
-
-              await AsyncStorage.setItem(
-                'patients',
-                JSON.stringify(patients),
-              );
+            await api.deletePatient(token, patientId);
+            if (refreshData) {
+              await refreshData(token);
             }
-
-            setPatientList([...patients]);
+            setPatientList(prev => prev.filter(p => p.id !== patientId));
           },
         },
       ],
@@ -89,7 +81,7 @@ export default function PatientsScreen() {
       <GlassCard style={styles.card}>
         {/* ── top : name ── */}
         <View style={styles.topRow}>
-          <Text style={styles.patientName} numberOfLines={1}>
+          <Text style={[styles.patientName, { color: theme.text }]} numberOfLines={1}>
             {item.firstname_pat} {item.lastname_pat}
           </Text>
           {/* blood‑type badge */}
@@ -99,18 +91,18 @@ export default function PatientsScreen() {
         </View>
 
         {/* ── birth date ── */}
-        <Text style={styles.infoLabel}>
-          🎂  Naissance : <Text style={styles.infoValue}>{item.date_of_birth}</Text>
+        <Text style={[styles.infoLabel, { color: theme.subtext }]}>
+          <Ionicons name="calendar-outline" size={13} color={theme.subtext} />  Naissance : <Text style={[styles.infoValue, { color: theme.text }]}>{item.date_of_birth}</Text>
         </Text>
 
         {/* ── thresholds ── */}
-        <Text style={styles.infoLabel}>
-          ❤️  BPM : <Text style={styles.infoValue}>
+        <Text style={[styles.infoLabel, { color: theme.subtext }]}>
+          <Ionicons name="heart-outline" size={13} color={theme.subtext} />  BPM : <Text style={[styles.infoValue, { color: theme.text }]}>
             {item.threshold_config.min_heart_rate} – {item.threshold_config.max_heart_rate}
           </Text>
         </Text>
-        <Text style={styles.infoLabel}>
-          🫁  SpO2 min : <Text style={styles.infoValue}>{item.threshold_config.min_spo2}</Text>
+        <Text style={[styles.infoLabel, { color: theme.subtext }]}>
+          <Ionicons name="water-outline" size={13} color={theme.subtext} />  SpO2 min : <Text style={[styles.infoValue, { color: theme.text }]}>{item.threshold_config.min_spo2}</Text>
         </Text>
 
         {/* ── device status ── */}
@@ -121,7 +113,7 @@ export default function PatientsScreen() {
               { backgroundColor: hasDevice ? '#00E676' : '#FF3366' },
             ]}
           />
-          <Text style={styles.deviceText}>
+          <Text style={[styles.deviceText, { color: theme.subtext }]}>
             {hasDevice ? `Connecté · ${item.device_mac}` : 'Non lié'}
           </Text>
         </View>
@@ -141,22 +133,44 @@ export default function PatientsScreen() {
   /* ── empty state ── */
   const EmptyState = () => (
     <View style={styles.emptyContainer}>
-      <Text style={styles.emptyIcon}>🩺</Text>
-      <Text style={styles.emptyTitle}>Aucun patient</Text>
-      <Text style={styles.emptySubtitle}>
-        Ajoutez votre premier patient pour commencer.
+      <Ionicons name="person-add-outline" size={60} color={theme.subtext} style={{ marginBottom: 20 }} />
+      <Text style={[styles.emptyTitle, { color: theme.text }]}>Aucun patient</Text>
+      <Text style={[styles.emptySubtitle, { color: theme.subtext }]}>
+        Ajoutez votre premier patient pour commencer le suivi médical.
       </Text>
+      <TouchableOpacity
+        style={[styles.emptyButton, { borderColor: accentColor }]}
+        onPress={() => router.navigate('/add-patient')}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="add-circle-outline" size={20} color={theme.text} style={{ marginRight: 8 }} />
+        <Text style={[styles.emptyButtonText, { color: theme.text }]}>Ajouter un patient</Text>
+      </TouchableOpacity>
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
+      <StatusBar barStyle={theme.isDark ? 'light-content' : 'dark-content'} />
+
       {/* ── header ── */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>👥 Mes Patients</Text>
-        <Text style={styles.headerSubtitle}>
-          {patientList.length} patient{patientList.length !== 1 ? 's' : ''} enregistré{patientList.length !== 1 ? 's' : ''}
-        </Text>
+      <View style={[styles.header, styles.headerRow]}>
+        <View>
+          <View style={styles.headerTitleRow}>
+            <Ionicons name="people-outline" size={26} color={theme.text} />
+            <Text style={[styles.headerTitle, { color: theme.text }]}>Mes Patients</Text>
+          </View>
+          <Text style={[styles.headerSubtitle, { color: theme.subtext }]}>
+            {patientList.length} patient{patientList.length !== 1 ? 's' : ''} enregistré{patientList.length !== 1 ? 's' : ''}
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={[styles.addButton, { backgroundColor: accentColor + '22', borderColor: accentColor }]}
+          onPress={() => router.navigate('/add-patient')}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="add" size={22} color={accentColor} />
+        </TouchableOpacity>
       </View>
 
       {/* ── list ── */}
@@ -176,7 +190,6 @@ export default function PatientsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0A0E17',
   },
 
   /* header */
@@ -185,11 +198,29 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 20,
   },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
   headerTitle: {
     fontSize: 30,
     fontWeight: '800',
-    color: '#FFFFFF',
     letterSpacing: 0.4,
+  },
+  addButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerSubtitle: {
     fontSize: 14,
@@ -286,20 +317,30 @@ const styles = StyleSheet.create({
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 100,
-  },
-  emptyIcon: {
-    fontSize: 48,
-    marginBottom: 16,
+    paddingTop: 80,
+    paddingHorizontal: 20,
   },
   emptyTitle: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 6,
+    marginBottom: 10,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: '#8E9BB3',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 24,
+  },
+  emptyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  emptyButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

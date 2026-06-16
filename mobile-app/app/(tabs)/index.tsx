@@ -12,7 +12,7 @@ import { useCustomTheme } from '@/context/ThemeContext';
 
 export default function HomeScreen() {
   const { theme, accentColor } = useCustomTheme();
-  const { metrics, device, user, isLoading, refreshData } = useHealth();
+  const { patients, metrics, device, user, isLoading, refreshData } = useHealth();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isTablet = width >= 768;
@@ -39,9 +39,10 @@ export default function HomeScreen() {
   const spo2 = latestMetric?.spo2 ?? 98;
   const temperature = latestMetric?.temperature ?? 36.6;
   const isNormal = bpm >= 60 && bpm <= 100;
+  const fallDetected = latestMetric?.fall_detected === true;
 
   const deviceName = device?.name ?? 'CardioSense 2.0';
-  const isDeviceConnected = device?.status === 'CONNECTED' || device?.is_active || true;
+  const isDeviceConnected = device?.status === 'CONNECTED' || device?.is_active;
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -53,7 +54,10 @@ export default function HomeScreen() {
   // ─── Heart Rate Card ──────────────────────────────────────────────
   const renderHeartRateCard = () => (
     <GlassCard style={styles.cardSpacing}>
-      <Text style={[styles.cardLabel, { color: theme.text }]}>❤️ Fréquence cardiaque</Text>
+      <View style={styles.cardHeaderRow}>
+        <Ionicons name="heart-outline" size={18} color={theme.text} />
+        <Text style={[styles.cardLabel, { color: theme.text }]}>Fréquence cardiaque</Text>
+      </View>
 
       <View style={styles.heartRow}>
         {/* Left: BPM + status */}
@@ -98,7 +102,10 @@ export default function HomeScreen() {
   const renderECGCard = () => (
     <GlassCard style={styles.cardSpacing}>
       <View style={styles.ecgHeader}>
-        <Text style={[styles.cardLabel, { color: theme.text }]}>〰️ ECG en temps réel</Text>
+        <View style={styles.cardHeaderRow}>
+          <Ionicons name="pulse-outline" size={18} color={theme.text} />
+          <Text style={[styles.cardLabel, { color: theme.text }]}>ECG en temps réel</Text>
+        </View>
         <Text style={[styles.gain, { color: theme.subtext }]}>Gain: 10mm/mV</Text>
       </View>
 
@@ -169,12 +176,26 @@ export default function HomeScreen() {
     </GlassCard>
   );
 
+  // ─── Fall Detection Banner ─────────────────────────────────────────
+  const renderFallDetectionBanner = () => {
+    if (!fallDetected) return null;
+    return (
+      <View style={[styles.fallBanner, { shadowColor: '#FF3366' }]}>
+        <Ionicons name="warning" size={32} color="#FFF" style={styles.fallIcon} />
+        <View style={styles.fallTextCol}>
+          <Text style={styles.fallTitle}>CHUTE DÉTECTÉE</Text>
+          <Text style={styles.fallSubtitle}>Impact et immobilité enregistrés par le capteur TinyML.</Text>
+        </View>
+      </View>
+    );
+  };
+
   // ─── Mini Metric Cards ────────────────────────────────────────────
   const renderAdditionalMetrics = () => (
     <View style={isTablet ? styles.tabletMetricsRow : styles.metricsRow}>
       {/* SpO2 */}
       <GlassCard style={[styles.miniCard, isTablet && styles.tabletMiniCard]}>
-        <Text style={styles.miniEmoji}>🩸</Text>
+        <Ionicons name="water-outline" size={24} color={theme.subtext} style={{ marginBottom: 8 }} />
         <Text style={[styles.miniLabel, { color: theme.subtext }]}>Oxygène (SpO2)</Text>
         <Text style={[styles.miniValue, { color: theme.text }]}>{spo2}%</Text>
         <View style={[styles.miniBar, { backgroundColor: theme.border }]}>
@@ -184,7 +205,7 @@ export default function HomeScreen() {
 
       {/* Temperature */}
       <GlassCard style={[styles.miniCard, isTablet && styles.tabletMiniCard]}>
-        <Text style={styles.miniEmoji}>🌡️</Text>
+        <Ionicons name="thermometer-outline" size={24} color={theme.subtext} style={{ marginBottom: 8 }} />
         <Text style={[styles.miniLabel, { color: theme.subtext }]}>Température</Text>
         <Text style={[styles.miniValue, { color: theme.text }]}>{temperature}°C</Text>
         <View style={[styles.miniBar, { backgroundColor: theme.border }]}>
@@ -225,12 +246,28 @@ export default function HomeScreen() {
                 <Text style={styles.liveText}>LIVE</Text>
               </View>
             </View>
-            <Text style={[styles.subtitle, { color: theme.subtext }]}>{getGreeting()}, {user?.username || 'Docteur'}</Text>
-          </View>
+           </View>
 
-          {isTablet ? (
+          {(!patients || patients.length === 0) ? (
+            <View style={styles.emptyContainer}>
+              <Ionicons name="people-outline" size={60} color={theme.subtext} style={{ marginBottom: 20 }} />
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>Aucun patient</Text>
+              <Text style={[styles.emptySubtitle, { color: theme.subtext }]}>
+                Vous devez associer un bracelet pour commencer le suivi médical.
+              </Text>
+              <TouchableOpacity 
+                style={[styles.emptyButton, { borderColor: accentColor }]}
+                onPress={() => router.navigate('/add-patient')}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="add-circle-outline" size={20} color={theme.text} style={{ marginRight: 8 }} />
+                <Text style={[styles.emptyButtonText, { color: theme.text }]}>Ajouter un patient</Text>
+              </TouchableOpacity>
+            </View>
+          ) : isTablet ? (
             <View style={styles.tabletGrid}>
               <View style={styles.tabletCol}>
+                {renderFallDetectionBanner()}
                 {renderHeartRateCard()}
               </View>
               <View style={styles.tabletCol}>
@@ -240,6 +277,7 @@ export default function HomeScreen() {
             </View>
           ) : (
             <View style={styles.mobileLayout}>
+              {renderFallDetectionBanner()}
               {renderHeartRateCard()}
               {renderECGCard()}
               {renderAdditionalMetrics()}
@@ -327,11 +365,16 @@ const styles = StyleSheet.create({
   },
 
   /* ── Heart Rate Card ──────────── */
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 16,
+  },
   cardLabel: {
     fontSize: 17,
     fontWeight: '700',
     color: '#FFFFFF',
-    marginBottom: 16,
   },
   heartRow: {
     flexDirection: 'row',
@@ -433,6 +476,37 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
+  /* ── Fall Banner ──────────────── */
+  fallBanner: {
+    backgroundColor: '#FF3366',
+    borderRadius: 16,
+    padding: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  fallIcon: {
+    marginRight: 16,
+  },
+  fallTextCol: {
+    flex: 1,
+  },
+  fallTitle: {
+    color: '#FFF',
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  fallSubtitle: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 13,
+    lineHeight: 18,
+  },
+
   /* ── Mini Metric Cards ────────── */
   metricsRow: {
     flexDirection: 'row',
@@ -486,5 +560,38 @@ const styles = StyleSheet.create({
   },
   mobileLayout: {
     width: '100%',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 80,
+    paddingHorizontal: 20,
+  },
+  emptyEmoji: {
+    fontSize: 60,
+    marginBottom: 20,
+  },
+  emptyTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    marginBottom: 10,
+  },
+  emptySubtitle: {
+    fontSize: 15,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 24,
+  },
+  emptyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  emptyButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

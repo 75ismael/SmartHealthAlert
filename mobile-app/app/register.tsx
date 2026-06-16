@@ -65,7 +65,7 @@ export default function RegisterScreen() {
             </View>
 
             <Text style={styles.title}>SmartHealthAlert</Text>
-            <Text style={styles.subtitle}>Rejoignez la plateforme</Text>
+            <Text style={styles.subtitle}>Création de compte Encadrant / Médecin</Text>
           </View>
 
           {/* ── Form ── */}

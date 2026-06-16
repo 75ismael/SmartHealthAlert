@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { View, Text, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useCustomTheme } from '@/context/ThemeContext';
+import { useHealth } from '@/context/HealthContext';
 
 /* ── alert badge (red dot) ───────────────────────────────────── */
 function AlertBadge({ count }: { count: number }) {
@@ -36,17 +37,17 @@ function TabIcon({
 
 /* ── layout ──────────────────────────────────────────────────── */
 export default function TabLayout() {
-  const { accentColor } = useCustomTheme();
-  
-  /* In production you'd read this from your alert context */
-  const pendingAlerts = 3;
+  const { theme, accentColor } = useCustomTheme();
+  const { unreadAlertsCount } = useHealth();
+
+  const pendingAlerts = unreadAlertsCount || 0;
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: accentColor,
-        tabBarInactiveTintColor: 'rgba(255,255,255,0.28)',
+        tabBarInactiveTintColor: theme.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.38)',
         tabBarStyle: {
           position: 'absolute',
           backgroundColor: 'transparent',
@@ -56,8 +57,8 @@ export default function TabLayout() {
         },
         tabBarBackground: () => (
           <BlurView
-            intensity={60}
-            tint="dark"
+            intensity={theme.isDark ? 60 : 80}
+            tint={theme.isDark ? "dark" : "light"}
             style={StyleSheet.absoluteFill}
           />
         ),
@@ -92,6 +93,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="add-patient"
         options={{
+          href: null,
           title: 'Patient',
           tabBarIcon: ({ color, size, focused }) => (
             <TabIcon

@@ -15,6 +15,7 @@ type AppTheme = {
 
 type ThemeContextType = {
   theme: AppTheme;
+  accentColor: string;
   setAccentColor: (color: string) => void;
   toggleThemeMode: () => void;
 };
@@ -43,6 +44,7 @@ export const lightColors = {
 
 const ThemeContext = createContext<ThemeContextType>({
   theme: { isDark: true, accentColor: DEFAULT_ACCENT, ...darkColors },
+  accentColor: DEFAULT_ACCENT,
   setAccentColor: () => {},
   toggleThemeMode: () => {},
 });
@@ -78,7 +80,7 @@ export function CustomThemeProvider({ children }: { children: React.ReactNode })
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, setAccentColor, toggleThemeMode }}>
+    <ThemeContext.Provider value={{ theme, accentColor, setAccentColor, toggleThemeMode }}>
       {children}
     </ThemeContext.Provider>
   );
