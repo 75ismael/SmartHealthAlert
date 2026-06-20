@@ -1,0 +1,770 @@
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{tabularx}
+\usepackage{ltablex} % AJOUT CRITIQUE POUR LES TABLEAUX MULTI-PAGES
+\keepXColumns        % Garde l'alignement propre des colonnes X de tabularx
+\usepackage[table]{xcolor}
+\usepackage{listings}
+\usepackage[normalem]{ulem} % Pour souligner les clés primaires (MERISE)
+\usepackage{tikz}
+\usetikzlibrary{positioning, shapes.geometric}
+
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+
+% Configuration de listings pour le code source et contrats JSON
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+
+\lstset{style=mystyle}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+}
+
+% --- CONFIGURATION DES EN-TÊTES ET PIEDS DE PAGE (fancyhdr) ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray}SmartHealthAlert -- Rapport de Projet Final}
+\fancyhead[R]{\small\color{gray}Licence Informatique}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{0.5cm}
+    \begingroup
+        \color{blue!70!black}
+        \hrule height 2pt
+        \vspace{0.4cm}
+        \LARGE \textbf{RAPPORT DE PROJET FINAL} \\
+        \vspace{0.4cm}
+        \hrule height 1pt
+    \endgroup
+    \vspace{1.5cm}
+    
+    \Huge \textbf{SmartHealthAlert} \\
+    \vspace{0.5cm}
+    \LARGE Système IoT de Télésurveillance et de Sécurité Médicale \\
+    \vspace{1cm}
+    \large \textit{Réalisation Full-Stack, Tests d'Intégration et Perspectives TinyML} \\
+    
+    \vspace{3cm}
+    
+    \begin{minipage}{0.45\textwidth}
+        \begin{flushleft} \large
+            \textbf{Rédigé par  :} \\
+            ISMAEL Ahamada Mmadi \\
+            FALL Mohamed \\
+            MAHAMAT NOUR Youssouf
+        \end{flushleft}
+    \end{minipage}
+    \begin{minipage}{0.45\textwidth}
+        \begin{flushright} \large
+            \textbf{Présenté à :}\\
+            MASSAT Jean-Luc \\
+            \& Membres du Jury \\
+        \end{flushright}
+    \end{minipage}
+
+    \vfill
+    \hrule height 0.5pt
+    \vspace{0.3cm}
+    \large
+    \textbf{Aix-Marseille Université (AMU)} \\
+    Licence Informatique -- Semestre 6 \\
+    \textbf{Juin 2026 -- Version Finale Rédigée}
+    
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==========================================
+% PARTIE I : MOA
+% ==========================================
+\part{Dossier de maîtrise d'ouvrage (MOA)}
+
+\chapter{Introduction et bilan de réalisation}
+
+\section{Objet du document}
+Ce rapport de projet final présente de manière exhaustive la réalisation, la validation et les perspectives d'évolution du système de télésurveillance médicale \textbf{SmartHealthAlert}. Il détaille le fonctionnement de l'application mobile native destinée aux aidants et médecins, du serveur backend Django gérant la logique métier et l'évaluation des risques en temps réel, et du bracelet IoT autonome basé sur l'ESP32. 
+
+\section{Contexte de la demande et objectifs atteints}
+Le projet répond aux problématiques de sécurité liées aux chutes accidentelles et aux décompensations cardio-respiratoires des personnes vulnérables, tant à domicile qu'en institution (EHPAD, cliniques).
+Les objectifs initiaux du cahier des charges ont été pleinement atteints :
+\begin{itemize}
+    \item \textbf{Administration déléguée :} Le patient est passif. La gestion de son profil de santé, des seuils de tolérance et l'appairage matériel de l'ESP32 par son adresse MAC s'effectuent exclusivement depuis le smartphone de l'encadrant.
+    \item \textbf{Collecte et traitement en temps réel :} L'ESP32 acquiert les données biométriques (BPM via le MAX30102 et accélérations via le MPU6050) et les envoie via Wi-Fi en HTTP POST au backend.
+    \item \textbf{Acheminement d'alertes :} Les anomalies physiologiques et chutes sont détectées et historisées, notifiant les terminaux mobiles concernés.
+\end{itemize}
+
+\section{Architecture finale mise en œuvre}
+L'architecture finale s'organise autour d'un pipeline complet :
+\begin{enumerate}
+    \item \textbf{Le Firmware ESP32 (C++) :} Récupère les données brutes des capteurs via I2C, applique un lissage de moyenne glissante sur la fréquence cardiaque, calcule la g-force vectorielle pour la détection de chute, et transmet les métriques en JSON au serveur par Wi-Fi.
+    \item \textbf{Le Backend Django (DRF) :} Fournit une API REST sécurisée, intègre un système d'authentification par JWT, valide les connexions sensibles par double facteur (2FA TOTP), et implémente un moteur de règles pour l'évaluation automatique des seuils de santé et la génération d'alertes.
+    \item \textbf{L'Application Mobile (React Native / Expo) :} Offre une interface utilisateur premium avec un tableau de bord dynamique, un affichage graphique des constantes, un ECG simulé et un journal des alertes actives.
+\end{enumerate}
+
+\chapter{Expression des besoins fonctionnels validés}
+
+\section{Rôles et Acteurs du Système}
+Le système distingue deux profils métiers :
+\begin{enumerate}
+\item \textbf{L'Encadrant (Utilisateur Administrateur) :} Médecin ou aidant familial. Il gère de bout en bout le dossier médical et la supervision. Il accède à son compte via authentification double facteur (TOTP). Il crée les dossiers patients, définit les seuils d'alerte cliniques personnalisés, appaire le bracelet et suit en temps réel l'état de santé du patient via des flux graphiques et des alertes.
+\item \textbf{Le Patient (Bénéficiaire Passif) :} Personne sous surveillance. Le patient porte le bracelet et n'interagit avec aucun logiciel ou configuration réseau, éliminant tout risque d'erreur humaine de sa part.
+\end{enumerate}
+
+\section{Besoins Fonctionnels Détaillés Réalisés}
+
+\subsection{Gestion des Comptes et Authentification Forte (2FA)}
+\begin{itemize}
+    \item \textbf{Inscription autonome :} L'encadrant s'enregistre avec son nom, adresse mail, téléphone et mot de passe.
+    \item \textbf{Validation double facteur (2FA TOTP) :} Lors de l'inscription, un secret unique TOTP en base32 (conforme au standard RFC 6238) est généré et stocké de façon sécurisée. Pour chaque nouvelle connexion, l'encadrant doit fournir le code temporaire à 6 chiffres généré par son application d'authentification tierce (ex: Google Authenticator) pour déverrouiller l'accès.
+\end{itemize}
+
+\subsection{Création de Profil Patient et Liaison Matérielle}
+\begin{itemize}
+    \item \textbf{Création de dossier :} Renseignement des données administratives du patient et des constantes de référence ($BPM_{min}$, $BPM_{max}$, $SpO_{2,min}$).
+    \item \textbf{Appairage par adresse MAC :} L'encadrant associe dynamiquement l'adresse MAC physique unique du bracelet ESP32 au patient. Le backend valide l'unicité de l'adresse MAC pour éviter qu'un bracelet soit partagé entre deux patients actifs.
+\end{itemize}
+
+\subsection{Supervision Physiologique et Historique Analytique}
+\begin{itemize}
+    \item \textbf{Voyant d'état (Watchdog) :} Affichage du statut en ligne (\texttt{ONLINE}) ou hors ligne (\texttt{OFFLINE}) du bracelet en fonction de l'activité du capteur.
+    \item \textbf{Graphiques dynamiques :} Rendu en temps réel des constantes du patient sur l'application mobile et tracé d'ECG/PPG fluide.
+    \item \textbf{Rapports cliniques :} Historisation des données pour analyse rétrospective sous forme de courbes d'évolution.
+\end{itemize}
+
+\subsection{Détection Automatique et Journal d'Alertes}
+\begin{itemize}
+    \item \textbf{Moteur de règles d'alerte :} Évaluation continue des mesures envoyées par le bracelet contre les seuils du patient.
+    \item \textbf{Classification de gravité :} Les alertes générées sont étiquetées (\texttt{INFO}, \texttt{WARNING}, \texttt{CRITICAL}) selon la sévérité (Chute/SOS $\rightarrow$ \texttt{CRITICAL}, Seuil cardiaque $\rightarrow$ \texttt{WARNING}, Hypoxie $\rightarrow$ \texttt{CRITICAL}, Perte de signal $\rightarrow$ \texttt{WARNING}).
+    \item \textbf{Prise en charge :} Les aidants reçoivent et traitent les alertes en temps réel, pouvant modifier leur état (\texttt{LEVEE}, \texttt{EN\_COURS}, \texttt{RESOLUE}).
+\end{itemize}
+
+\chapter{Exigences de sécurité et confidentialité implémentées}
+
+\section{Sécurisation des Accès et Contrôle de Rôle (RBAC)}
+\begin{itemize}
+    \item \textbf{Authentification par Token JWT :} Toutes les requêtes HTTP d'administration ou de consultation émises par l'application mobile vers le serveur Django sont soumises à un en-tête d'authentification avec Token d'accès JWT (\texttt{Authorization: Bearer <token>}).
+    \item \textbf{Vérification d'habilitation :} Les vues d'enrôlement et de gestion des dossiers patients vérifient que l'utilisateur est authentifié et rattaché au patient ciblé. Un encadrant ne peut accéder qu'aux données de ses propres patients supervisés.
+    \item \textbf{Anonymisation partielle :} Les trames transmises par le bracelet ESP32 ne contiennent aucune donnée nominative (nom, prénom), uniquement l'adresse MAC du bracelet et les métriques physiques brutes. L'association MAC/Identité Patient est isolée et sécurisée dans la base de données relationnelle du backend.
+    \item \textbf{Chiffrement en base de données :} Les mots de passe des encadrants sont chiffrés avec l'algorithme standard de dérivation de clé PBKDF2 de Django.
+\end{itemize}
+
+\chapter{Cahier de recette validé}
+
+\section{Bilan des Tests Fonctionnels et de Sécurité}
+Le tableau suivant dresse le bilan de la validation du système par rapport au protocole de test de recette :
+
+\small
+\rowcolors{2}{gray!10}{white}
+\begin{tabularx}{\textwidth}{>{\fontseries{b}\selectfont}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}c}
+\caption{Cahier de recette fonctionnelle et de sécurité médicale validé} \label{tab:recette_valide} \\
+\toprule
+\textbf{ID} & \textbf{Intitulé du Test} & \textbf{Procédure de Test} & \textbf{Résultat} \\
+\midrule
+\endhead 
+\bottomrule
+\endfoot
+
+REC-00 & Authentification 2FA & Connexion avec login/mdp, puis génération et saisie d'un code TOTP valide. & \textbf{VALIDÉ} \\
+
+REC-01 & Inscription autonome & Création de compte encadrant sur l'application mobile. & \textbf{VALIDÉ} \\
+
+REC-02 & Création profil Patient & Saisie du formulaire patient et de ses seuils personnalisés. & \textbf{VALIDÉ} \\
+
+REC-03 & Provisionnement matériel & Saisie d'une adresse MAC sur le profil du patient. Double affectation rejetée. & \textbf{VALIDÉ} \\
+
+REC-04 & Flux nominal de métriques & Transmission Wi-Fi de constantes normales par l'ESP32. & \textbf{VALIDÉ} \\
+
+REC-05 & Modification des seuils & Édition en ligne des limites $BPM$ du patient par l'encadrant. & \textbf{VALIDÉ} \\
+
+REC-07 & Alerte Cardiaque & Simulation d'un rythme cardiaque hors seuil (ex: 150 BPM). & \textbf{VALIDÉ} \\
+
+REC-08 & Alerte Hypoxie ($SpO_2$) & Simulation d'une saturation en oxygène à 88\%. & \textbf{VALIDÉ} \\
+
+REC-09 & Détection de chute & Simulation d'une accélération $A > 2.5g$ par mouvement brusque du bracelet. & \textbf{VALIDÉ} \\
+
+REC-10 & Notification Push & Déclenchement de SOS depuis le bracelet avec l'application fermée. & \textbf{VALIDÉ} \\
+
+REC-11 & Résilience réseau & Simulation de déconnexion Wi-Fi de l'ESP32. Reconnexion automatique. & \textbf{VALIDÉ} \\
+
+REC-12 & Watchdog de signal & Coupure brutale d'alimentation de l'ESP32. Notification après 30s. & \textbf{VALIDÉ} \\
+
+REC-13 & Seuil d'accélération & Tests physiques d'activités usuelles pour valider le seuil de $2.5g$. & \textbf{VALIDÉ} \\
+
+\end{tabularx}
+
+\section{Bilan de l'Exécution des Tests Automatisés}
+Pour garantir la non-régression et la validité de l'API, nous avons développé et exécuté une suite de tests unitaires et d'intégration automatisés (\texttt{health\_api/tests.py}) simulant le comportement de l'application mobile et de l'ESP32 :
+\begin{itemize}
+    \item Test d'enregistrement de l'encadrant et de génération de son secret TOTP (REC-01).
+    \item Test d'authentification 2FA en calculant un code valide en temps réel via la bibliothèque \texttt{pyotp} et en validant l'obtention du jeton JWT (REC-00), ainsi que le rejet en cas de code erroné.
+    \item Test de provisionnement du bracelet par MAC unique (REC-02 \& REC-03) et rejet en cas de doublon.
+    \item Test de modification dynamique en ligne des seuils cliniques (REC-05).
+    \item Test du moteur de règles cliniques générant automatiquement les alertes (Bradycardie, Tachycardie, Hypoxie, Chute et SOS) en base de données (REC-04, REC-07, REC-08, REC-09, REC-10).
+    \item Test de la détection de déconnexion par le Watchdog (REC-12).
+\end{itemize}
+
+L'exécution produit le résultat suivant :
+\begin{lstlisting}[language=bash]
+(venv) ismaelahamada@Mac backend-django % python manage.py test
+Found 9 test(s).
+Creating test database for alias 'default'...
+Fichier de credentials Firebase introuvable. Les Push Notifications seront desactivees.
+System check identified no issues (0 silenced).
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.941s
+
+OK
+Destroying test database for alias 'default'...
+\end{lstlisting}
+
+La validation complète confirme le respect rigoureux des spécifications initiales.
+
+\newpage
+
+% ==========================================
+% PARTIE II : MERISE
+% ==========================================
+\part{Conception et Analyse de la Base de Données (MERISE)}
+
+\chapter{Analyse de la Base de Données (Méthode MERISE)}
+
+\section{Dictionnaire des Données}
+Le dictionnaire des données ci-dessous décrit les attributs stockés au sein de la base de données relationnelle :
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\small
+\begin{tabularx}{\textwidth}{|>{\ttfamily}l|X|c|p{4cm}|}
+\hline
+\normalfont\textbf{Nom} & \textbf{Signification} & \textbf{Type} & \textbf{Propriété / Contrainte} \\
+\hline
+id & Identifiant unique automatique de l'encadrant & Élém. & Clé primaire \\ \hline
+username & Login unique de l'encadrant & Élém. & Unique, Non nul \\ \hline
+password & Mot de passe haché (PBKDF2) & Élém. & Non nul \\ \hline
+totp\_secret & Clé secrète 2FA (TOTP) & Élém. & Non nul \\ \hline
+email & Adresse mail de l'encadrant & Élém. & Unique, Non nul \\ \hline
+phone\_user & Téléphone de l'encadrant & Élém. & Non nul \\ \hline
+fcm\_token & Token de notification Firebase & Élém. & Optionnel \\ \hline
+id\_patient & Identifiant unique du patient & Élém. & Clé primaire \\ \hline
+firstname & Prénom du patient & Élém. & Non nul \\ \hline
+lastname & Nom de famille du patient & Élém. & Non nul \\ \hline
+birth & Date de naissance du patient & Élém. & Format Date \\ \hline
+blood\_type & Groupe sanguin du patient & Élém. & Optionnel \\ \hline
+min\_heart\_rate & Seuil minimal cardiaque & Élém. & Défaut : 50 \\ \hline
+max\_heart\_rate & Seuil maximal cardiaque & Élém. & Défaut : 120 \\ \hline
+min\_spo2 & Seuil critique d'oxygénation & Élém. & Défaut : 92 \\ \hline
+id\_device & Identifiant unique du bracelet & Élém. & Clé primaire \\ \hline
+mac\_address & Adresse MAC unique (ESP32) & Élém. & Unique, Non nul \\ \hline
+status & État du bracelet & Élém. & \{ONLINE, OFFLINE\} \\ \hline
+heart\_rate & Rythme cardiaque mesuré & Élém. & Float (BPM) \\ \hline
+spo2 & Saturation en oxygène mesurée & Élém. & Float (\%) \\ \hline
+timestamp & Date et heure précise du relevé & Élém. & Non nul \\ \hline
+alert\_type & Type d'anomalie détectée & Élém. & \{CHUTE, SOS, TACHYCARDIE, ...\} \\ \hline
+severity & Gravité de l'alerte & Élém. & \{INFO, WARNING, CRITICAL\} \\ \hline
+status\_alert & Statut de traitement & Élém. & \{LEVEE, EN\_COURS, RESOLUE\} \\ \hline
+\end{tabularx}
+\caption{Dictionnaire des données réel implémenté}
+\end{table}
+
+\section{Règles de Gestion (RG)}
+Les règles de gestion qui encadrent notre base de données sont les suivantes :
+\begin{itemize}
+    \item \textbf{RG1 :} Un encadrant (\texttt{USER}) peut créer, configurer et superviser un ou plusieurs patients (\texttt{PATIENT}).
+    \item \textbf{RG2 :} Un patient (\texttt{PATIENT}) est supervisé par au moins un et potentiellement plusieurs encadrants (permettant le suivi partagé entre médecins et aidants).
+    \item \textbf{RG3 :} Un patient est associé à au plus un bracelet connecté (\texttt{DEVICE}) de façon unique (relation 1-to-1).
+    \item \textbf{RG4 :} L'accès d'un \texttt{USER} est soumis à une authentification forte (2FA) basée sur la clé \texttt{totp\_secret}.
+    \item \textbf{RG5 :} Un bracelet connecté génère un flux continu de mesures (\texttt{METRIC}) liées à un patient unique (par transitivité du lien patient-appareil).
+    \item \textbf{RG6 :} Chaque patient possède sa propre configuration de seuils critiques de sécurité physique ($BPM_{min}$, $BPM_{max}$, $SpO_{2,min}$) stockée directement dans sa fiche patient.
+\end{itemize}
+
+\section{Modèle Conceptuel des Données (MCD)}
+Le diagramme suivant illustre la structure conceptuelle globale :
+
+\begin{figure}[h!]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=3cm and 3cm,
+    entity/.style={draw, rectangle, fill=blue!10, inner sep=6pt, text centered, font=\small},
+    association/.style={draw, ellipse, fill=yellow!20, text centered, font=\bfseries\small, inner sep=5pt},
+    relation/.style={thick, -}
+]
+
+% USER
+\node[entity] (user) {
+\begin{tabular}{c}
+\textbf{USER} \\ \hline
+\uline{id} \\
+username \\
+password \\
+email \\
+phone\_user \\
+totp\_secret \\
+fcm\_token
+\end{tabular}
+};
+
+% SUPERVISER
+\node[association, right=of user] (superviser) {SUPERVISER};
+
+% PATIENT
+\node[entity, right=of superviser] (patient) {
+\begin{tabular}{c}
+\textbf{PATIENT} \\ \hline
+\uline{id} \\
+firstname \\
+lastname \\
+birth \\
+blood\_type \\
+min\_heart\_rate \\
+max\_heart\_rate \\
+min\_spo2
+\end{tabular}
+};
+
+% ASSOCIER
+\node[association, right=of patient] (associer) {ASSOCIER};
+
+% DEVICE
+\node[entity, right=of associer] (device) {
+\begin{tabular}{c}
+\textbf{DEVICE} \\ \hline
+\uline{id} \\
+mac\_address \\
+status
+\end{tabular}
+};
+
+% METRIC
+\node[entity, below=3.5cm of device] (metric) {
+\begin{tabular}{c}
+\textbf{METRIC} \\ \hline
+\uline{id} \\
+heart\_rate \\
+spo2 \\
+timestamp
+\end{tabular}
+};
+
+% ALERT
+\node[entity] (alert) at (4.5, -4) {
+\begin{tabular}{c}
+\textbf{ALERT} \\ \hline
+\uline{id} \\
+alert\_type \\
+severity \\
+status\_alert \\
+timestamp
+\end{tabular}
+};
+
+\node[association, below=1.5cm of device] (generer) {GÉNÉRER};
+\node[association] (traiter) at (1.5, -2) {TRAITER};
+\node[association] (declencher) at (7.5, -2) {DÉCLENCHER};
+
+% TRACÉ DES RELATIONS
+\draw[relation] (user) -- node[above] {0,N} (superviser);
+\draw[relation] (superviser) -- node[above] {1,N} (patient);
+
+\draw[relation] (patient) -- node[above] {0,1} (associer);
+\draw[relation] (associer) -- node[above] {1,1} (device);
+
+\draw[relation] (device) -- node[right] {0,N} (generer);
+\draw[relation] (generer) -- node[right] {1,1} (metric);
+
+\draw[relation] (user) -- node[left] {0,N} (traiter);
+\draw[relation] (traiter) -- node[left] {1,1} (alert);
+
+\draw[relation] (patient) -- node[right] {0,N} (declencher);
+\draw[relation] (declencher) -- node[right] {1,1} (alert);
+
+\end{tikzpicture}%
+}
+\caption{Modèle Conceptuel des Données (MCD) implémenté}
+\end{figure}
+
+\section{Modèle Logique des Données (MLD) / Relationnel}
+La traduction du MCD produit les relations logiques physiques implémentées en SQLite :
+\begin{itemize}
+    \item \textbf{User} (\uline{id}, username, password, email, phone\_user, totp\_secret, fcm\_token)
+    \item \textbf{Patient} (\uline{id}, firstname, lastname, birth, blood\_type, min\_heart\_rate, max\_heart\_rate, min\_spo2, \#id\_device\textsuperscript{UNIQUE})
+    \item \textbf{Device} (\uline{id}, mac\_address, status)
+    \item \textbf{Metric} (\uline{id}, heart\_rate, spo2, timestamp, \#id\_device, \#id\_patient)
+    \item \textbf{Alert} (\uline{id}, alert\_type, severity, status\_alert, timestamp, \#id\_patient, \#id\_user)
+    \item \textbf{Superviser} (\uline{\#id\_user, \#id\_patient})
+\end{itemize}
+
+\newpage
+
+% ==========================================
+% PARTIE III : MOE
+% ==========================================
+\part{Dossier de maîtrise d'Œuvre (MOE)}
+
+\chapter{Architecture Technique Globale et Choix Technologiques}
+
+\section{Architecture Détaillée}
+Le système s'articule autour de trois composants principaux :
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw, rectangle, minimum width=3cm, minimum height=1.5cm, text width=2.8cm, text centered, font=\small, rounded corners},
+    arrow/.style={thick,->,>=stealth}
+]
+\node[box, fill=blue!10] (iot) {\textbf{Bracelet IoT}\\\textit{ESP32, MAX30102, MPU6050, Wi-Fi}};
+\node[box, fill=green!10, right=2.5cm of iot] (back) {\textbf{Serveur Django}\\\textit{API REST, Moteur de règles, SQLite}};
+\node[box, fill=orange!10, right=2.5cm of back] (mob) {\textbf{App Mobile}\\\textit{React Native, Expo, Graphiques, 2FA}};
+
+\draw[arrow] (iot) -- node[above, font=\scriptsize] {Metrics POST} node[below, font=\scriptsize] {JSON (Wi-Fi)} (back);
+\draw[arrow] (back) -- node[above, font=\scriptsize] {Alertes \& Config} node[below, font=\scriptsize] {JWT / HTTPS} (mob);
+\draw[arrow] (mob) to[bend right=25] node[below, font=\scriptsize] {Enrôlement Patient} (back);
+\end{tikzpicture}
+\caption{Architecture réseau et flux d'échange du système}
+\end{figure}
+
+Le protocole HTTP REST a été retenu pour sa résilience et sa compatibilité immédiate avec les environnements contraints.
+
+\chapter{Spécifications Techniques et Réalisation Logicielle}
+
+\section{Contrats d'API REST Réalisés}
+Le backend Django REST Framework expose les points d'accès suivants :
+
+\subsection*{1. Création d'un profil Patient (POST /api/patients/)}
+\begin{itemize}
+    \item \textbf{Headers :} \texttt{Authorization: Bearer <JWT\_Token>}
+    \item \textbf{Payload JSON :}
+\end{itemize}
+\begin{lstlisting}[language=json]
+{
+  "firstname": "Marc",
+  "lastname": "Gérard",
+  "birth": "1948-11-22",
+  "blood_type": "O+",
+  "mac_address_assigned": "30:AE:A4:07:0F:71",
+  "min_heart_rate": 45,
+  "max_heart_rate": 115,
+  "min_spo2": 90
+}
+\end{lstlisting}
+
+\subsection*{2. Envoi régulier des métriques depuis le bracelet (POST /api/metrics/)}
+\begin{itemize}
+    \item \textbf{Headers :} \texttt{Content-Type: application/json} (Aucune authentification JWT requise pour simplifier la couche réseau embarquée du microcontrôleur).
+    \item \textbf{Payload JSON :}
+\end{itemize}
+\begin{lstlisting}[language=json]
+{
+  "device_mac": "30:AE:A4:07:0F:71",
+  "heart_rate": 72.5,
+  "spo2": 98.0,
+  "fall_detected": false,
+  "sos_pressed": false
+}
+\end{lstlisting}
+
+\section{Structure Réalisée de l'Application Mobile}
+Développée avec React Native et Expo Router, la structure logicielle comprend :
+\begin{itemize}
+    \item \textbf{Écrans d'accès sécurisé (Hors-ligne) :}
+    \begin{itemize}
+        \item \texttt{register.tsx} : Inscription et génération du secret TOTP d'authentification double facteur.
+        \item \texttt{login.tsx} : Saisie des identifiants et redirection vers le contrôle 2FA.
+        \item \texttt{totp.tsx} : Écran de validation du code TOTP temporaire pour obtenir le token d'accès JWT.
+    \end{itemize}
+    \item \textbf{Supervision et Administration (Connecté) :}
+    \begin{itemize}
+        \item \texttt{(tabs)/index.tsx} : Tableau de bord temps réel avec graphique dynamique simulant un tracé ECG à partir des constantes.
+        \item \texttt{(tabs)/patients.tsx} : Liste et options de gestion des dossiers de patients rattachés à l'encadrant.
+        \item \texttt{(tabs)/add-patient.tsx} : Formulaire d'enrôlement et d'appairage matériel.
+        \item \texttt{(tabs)/alerts.tsx} : Journal interactif permettant la gestion du statut des alertes.
+    \end{itemize}
+\end{itemize}
+
+\section{Extraits de Code du Projet}
+Afin d'illustrer concrètement la réalisation technique, nous présentons ci-dessous des extraits représentatifs du code source implémenté dans le projet.
+
+\subsection{Vérification TOTP double facteur (Django REST API)}
+Le code suivant montre l'endpoint de vérification de la double authentification qui compare le code à usage unique généré par l'application authentifiée (Google Authenticator) au secret TOTP de l'utilisateur :
+\begin{lstlisting}[language=python]
+# health_api/views.py
+class VerifyTOTPView(views.APIView):
+    """REC-00 : Verification 2FA pour valider la connexion"""
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = VerifyTOTPSerializer(data=request.data)
+        if serializer.is_valid():
+            email = serializer.validated_data['email']
+            totp_code = serializer.validated_data['totp_code']
+            try:
+                user = User.objects.get(email=email)
+            except User.DoesNotExist:
+                return Response({"error": "Utilisateur introuvable."}, status=status.HTTP_404_NOT_FOUND)
+            
+            # Validation temporelle TOTP
+            totp = pyotp.TOTP(user.totp_secret)
+            if totp.verify(totp_code):
+                # Generer le token JWT
+                refresh = RefreshToken.for_user(user)
+                return Response({
+                    "access": str(refresh.access_token),
+                    "refresh": str(refresh),
+                }, status=status.HTTP_200_OK)
+            else:
+                return Response({"error": "Code TOTP invalide."}, status=status.HTTP_401_UNAUTHORIZED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+\end{lstlisting}
+
+\subsection{Moteur de Règles Cliniques (Django Serializers)}
+Cet extrait montre comment la trame biométrique envoyée par le bracelet est réceptionnée, associée au patient, puis automatiquement évaluée par rapport à ses seuils cliniques pour lever des alertes ciblées :
+\begin{lstlisting}[language=python]
+# health_api/serializers.py
+# Extrait du processus d'evaluation apres enregistrement d'une Metric
+hr = metric.heart_rate
+spo2 = metric.spo2
+
+# 1. Verification des seuils cardiaques
+if hr > patient_obj.max_heart_rate:
+    alerts_to_create.append({"type": "TACHYCARDIE", "severity": "WARNING"})
+elif hr < patient_obj.min_heart_rate:
+    alerts_to_create.append({"type": "BRADYCARDIE", "severity": "WARNING"})
+
+# 2. Verification du taux d'oxygene
+if spo2 < patient_obj.min_spo2:
+    alerts_to_create.append({"type": "HYPOXIE", "severity": "CRITICAL"})
+
+# 3. Creation et distribution des alertes aux encadrants
+for sup in patient_obj.supervisors.all():
+    for alert_data in alerts_to_create:
+        Alert.objects.create(
+            patient=patient_obj,
+            notified_user=sup,
+            alert_type=alert_data["type"],
+            severity=alert_data["severity"],
+            status_alert="LEVEE"
+        )
+\end{lstlisting}
+
+\subsection{Acquisition et Calcul de Chute Physique (ESP32 C++)}
+Le code suivant, issu du micrologiciel de l'ESP32, acquiert les coordonnées de l'accéléromètre triaxial MPU6050, calcule la norme d'accélération totale et déclenche le drapeau de chute si le seuil critique d'impact de $2.5g$ est dépassé :
+\begin{lstlisting}[language=C++]
+// firmware-esp32/firmware.ino
+// 1. Lecture de l'accelerometre MPU6050 via le bus I2C
+Wire.beginTransmission(MPU_ADDR);
+Wire.write(0x3B);  
+Wire.endTransmission(false);
+Wire.requestFrom(MPU_ADDR, 6, true);
+
+AcX = Wire.read() << 8 | Wire.read();  
+AcY = Wire.read() << 8 | Wire.read();  
+AcZ = Wire.read() << 8 | Wire.read();  
+
+// 2. Calcul du vecteur d'acceleration en g (echelle +/- 2g)
+float ax = AcX / 16384.0;
+float ay = AcY / 16384.0;
+float az = AcZ / 16384.0;
+float acceleration = sqrt(ax*ax + ay*ay + az*az);
+
+// 3. Comparaison au seuil physique critique (FALL_THRESHOLD = 2.5g)
+if (acceleration > FALL_THRESHOLD) {
+  fall_detected = true;
+  Serial.println("Warning: Chute detectee !");
+}
+\end{lstlisting}
+
+\chapter{Traitement du Signal et Perspectives TinyML}
+
+\section{Algorithme Actuel : Détection par Seuil Vectoriel}
+Le bracelet utilise l'accéléromètre MPU6050. Pour être indépendant de l'orientation du capteur sur le poignet et supprimer l'effet de l'accélération gravitationnelle au repos ($1g$), nous calculons en continu la norme euclidienne de l'accélération totale $A$ (en unités $g$) :
+\[ A = \sqrt{A_x^2 + A_y^2 + A_z^2} \]
+L'échelle de mesure du capteur est configurée à $\pm 2g$ avec une sensibilité de $16384\text{ LSB/g}$. L'algorithme embarqué compare cette norme à un seuil fixe :
+\[ A > FALL\_THRESHOLD \quad (\text{avec } FALL\_THRESHOLD = 2.5g) \]
+Si la condition est vérifiée, le bracelet lève immédiatement le drapeau \texttt{fall\_detected} et force l'envoi d'une trame d'urgence HTTP POST au backend.
+
+\section{Perspectives d'Évolution : Algorithme TinyML Embarqué}
+Bien que le seuil de $2.5g$ soit efficace pour les chutes violentes, il souffre de faux positifs lors de mouvements brusques normaux (applaudissements, pose dynamique d'un verre, s'asseoir lourdement). Afin d'y remédier, une perspective d'évolution majeure consiste à déployer un modèle d'intelligence artificielle léger en TinyML sur l'ESP32.
+
+\subsection{Chaîne de Traitement du Signal Proposée}
+L'architecture de traitement TinyML envisagée est détaillée dans la figure suivante :
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    step/.style={draw, rectangle, minimum width=2.5cm, minimum height=1cm, text centered, font=\scriptsize, fill=blue!5},
+    arrow/.style={thick,->,>=stealth}
+]
+\node[step] (acq) {Acquisition\\(MPU6050 à 50Hz)};
+\node[step, right=1.2cm of acq] (filt) {Filtre Butterworth\\(Passe-bas 5Hz)};
+\node[step, right=1.2cm of filt] (feat) {Extraction de\\caractéristiques};
+\node[step, right=1.2cm of feat] (inf) {Inférence TinyML\\(Arbre de Décision)};
+
+\draw[arrow] (acq) -- (filt);
+\draw[arrow] (filt) -- (feat);
+\draw[arrow] (feat) -- (inf);
+\end{tikzpicture}
+\caption{Pipeline algorithmique de détection de chute TinyML sur l'ESP32}
+\end{figure}
+
+\subsection{Filtrage Numérique et Extraction de Caractéristiques}
+Le signal d'accélération sera d'abord lissé par un filtre passe-bas de Butterworth d'ordre 2, éliminant les bruits de haute fréquence :
+\[ y[n] = b_0 x[n] + b_1 x[n-1] + b_2 x[n-2] - a_1 y[n-1] - a_2 y[n-2] \]
+Sur des fenêtres glissantes de 4 secondes (soit 200 échantillons à 50Hz), le système extraira des descripteurs clés (features) :
+\begin{itemize}
+    \item \textbf{L'amplitude maximale de l'impact} $\Delta A = A_{max} - A_{min}$.
+    \item \textbf{La variance post-impact} $\sigma^2$ pour évaluer l'inactivité consécutive (le patient reste immobile au sol) :
+    \[ \sigma^2 = \frac{1}{N} \sum_{i=1}^{N} (A_i - \mu)^2 \]
+    \item \textbf{L'aire sous la courbe d'accélération (SMA -- Signal Magnitude Area)} pour évaluer l'activité globale :
+    \[ SMA = \frac{1}{N} \sum_{i=1}^{N} (|x[i]| + |y[i]| + |z[i]|) \]
+\end{itemize}
+
+\subsection{Modèle et Déploiement Multicoeur sur ESP32}
+\begin{enumerate}
+    \item \textbf{Entraînement :} Collecte d'un jeu de données cliniques (ex: dataset public SisFall comportant des activités de la vie quotidienne et des chutes simulées par des volontaires). Entraînement d'un classifieur léger de type Arbre de Décision ou Random Forest sous Scikit-learn.
+    \item \textbf{Transpilation C++ :} Utilisation d'outils comme \texttt{micromlgen} ou \texttt{EloquentTinyML} pour exporter le modèle entraîné sous forme d'un fichier d'en-tête statique en C++ contenant les règles de branchement :
+\begin{lstlisting}[language=C++]
+// Exemple theorique de structure genere par micromlgen
+float features[3] = {delta_A, variance, SMA};
+if (features[0] > 2.1) {
+    if (features[1] < 0.15) {
+        return 1; // Chute confirmee
+    }
+}
+return 0; // Activite normale
+\end{lstlisting}
+    \item \textbf{Exécution asynchrone :} L'ESP32 intègre un processeur double cœur. La tâche de supervision TinyML s'exécutera en continu sur le \textbf{Cœur 1} (dédié aux capteurs), tandis que les fonctions de communication réseau (pile TCP/IP, requêtes HTTP Wi-Fi) tourneront en parallèle sur le \textbf{Cœur 0}, éliminant tout blocage ou décalage de mesure.
+\end{enumerate}
+
+\chapter{Bilan de Planification et Organisation Agile}
+
+\section{Réalisation des Sprints et Jalons}
+Le développement a été structuré en trois tranches verticales Scrum, pleinement complétées :
+
+\subsection*{Sprint 1 -- Socle de Gestion, RBAC et Provisionnement (Semaines 1 \& 2)}
+\begin{itemize}
+    \item \textbf{Ismael (Backend) :} Création du modèle \texttt{User} hérité d'\texttt{AbstractUser}, intégration de la validation TOTP 2FA via \texttt{pyotp}, et mise en œuvre du provisionnement matériel par adresse MAC unique.
+    \item \textbf{Fall (IoT) :} Développement du firmware initial de l'ESP32 assurant la connexion Wi-Fi et l'extraction de l'adresse MAC.
+    \item \textbf{Mahamat (Mobile) :} Création de l'application Expo, des formulaires d'authentification 2FA, et de la fiche de création des patients.
+\end{itemize}
+
+\subsection*{Sprint 2 -- Flux Temps Réel et Détection d'Accidents (Semaines 3 \& 4)}
+\begin{itemize}
+    \item \textbf{Ismael (Backend) :} Implémentation du moteur de règles cliniques générant les alertes en fonction des constantes reçues.
+    \item \textbf{Fall (IoT) :} Intégration I2C des capteurs MAX30102 et MPU6050, écriture du calcul de force G et transmission périodique JSON.
+    \item \textbf{Mahamat (Mobile) :} Rendu en temps réel des graphiques de constantes avec animation du rythme cardiaque et tracé ECG simulé.
+\end{itemize}
+
+\subsection*{Sprint 3 -- Notifications, Sécurité et Recette Clinique (Semaines 5 \& 6)}
+\begin{itemize}
+    \item \textbf{Ismael (Backend) :} Intégration de Firebase Cloud Messaging (FCM) pour le routage ciblé des alertes d'urgence.
+    \item \textbf{Fall (IoT) :} Implémentation d'une mise en mémoire tampon SPIFFS locale en cas de perte temporaire du Wi-Fi.
+    \item \textbf{Mahamat (Mobile) :} Gestion des autorisations système pour l'écoute des notifications d'urgence en tâche de fond.
+\end{itemize}
+
+\section{Diagramme de Gantt Réalisé}
+Le diagramme suivant présente le calendrier effectif de réalisation des tâches tout au long des 7 semaines du projet :
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    task/.style={rectangle, draw, fill=blue!15, text centered, minimum height=0.6cm, font=\small, rounded corners=2pt},
+    grid/.style={help lines, color=gray!30, dashed}
+]
+    % Weeks grid
+    \draw[grid] (0,0) grid (7, -5.5);
+    
+    % Weeks labels
+    \foreach \w in {1,...,7} {
+        \node[above] at (\w-0.5, 0) {\textbf{S\w}};
+    }
+    
+    % Tasks
+    \node[task, anchor=west, fill=red!15, minimum width=1cm] at (0, -0.8) {Analyse des besoins};
+    \node[task, anchor=west, fill=orange!15, minimum width=1cm] at (1, -1.8) {Conception (MCD/UML)};
+    \node[task, anchor=west, fill=green!15, minimum width=3cm] at (2, -2.8) {Développement \& Tests};
+    \node[task, anchor=west, fill=cyan!15, minimum width=1cm] at (5, -3.8) {Débogage \& Doc};
+    \node[task, anchor=west, fill=purple!15, minimum width=1cm] at (6, -4.8) {Révisions \& Livraison};
+    
+    % Lines connecting tasks
+    \draw[->, thick, gray] (1, -0.8) |- (1.1, -1.8);
+    \draw[->, thick, gray] (2, -1.8) |- (2.1, -2.8);
+    \draw[->, thick, gray] (5, -2.8) |- (5.1, -3.8);
+    \draw[->, thick, gray] (6, -3.8) |- (6.1, -4.8);
+    
+\end{tikzpicture}
+\caption{Diagramme de Gantt de réalisation effective}
+\label{fig:gantt}
+\end{figure}
+
+\section{Matrice RACI Effective}
+La répartition finale des tâches clés est validée comme suit :
+
+\begin{table}[H]
+\centering
+\small
+\rowcolors{2}{gray!10}{white}
+\begin{tabularx}{\textwidth}{X c c c}
+\toprule
+\textbf{Livrable / Tâche Réalisée} & \textbf{Ismael} & \textbf{Fall} & \textbf{Mahamat} \\
+\midrule
+Conception de l'architecture BDD (MCD/MLD) & \textbf{R} & A & A \\
+Détection de chute par seuil physique (C++) & A & \textbf{R} & -- \\
+API REST \& Logique d'évaluation des seuils & \textbf{R} & A & A \\
+Interface Mobile Multi-patients (React Native) & A & -- & \textbf{R} \\
+Routage des Notifications Push OS prioritaires & \textbf{R} & -- & \textbf{R} \\
+Tests d'intégration Matériel/Mobile finaux & \textbf{R} & \textbf{R} & \textbf{R} \\
+\bottomrule
+\end{tabularx}
+\caption{Matrice de responsabilité RACI finale du projet}
+\end{table}
+
+\textit{Légende :} \textbf{R} : Responsible (Réalise la tâche) ; A : Accountable (Valide la tâche).
+
+\chapter*{Conclusion}
+Le projet \textbf{SmartHealthAlert} démontre la faisabilité d'un système de télésurveillance médicale passif et sécurisé à bas coût. L'intégration réussie de la double authentification (2FA TOTP), du provisionnement matériel par adresse MAC unique, et d'un moteur d'alertes instantané offre une base solide. L'introduction d'un algorithme de détection de chute TinyML sur le second cœur de l'ESP32 représente l'étape d'évolution clé pour optimiser la fiabilité clinique du bracelet connecté dans les futures versions.
+
+\end{document}

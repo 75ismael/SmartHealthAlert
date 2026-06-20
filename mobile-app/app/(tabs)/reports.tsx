@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LineChart, BarChart } from 'react-native-chart-kit';
+import { LineChart } from 'react-native-chart-kit';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { useCustomTheme } from '@/context/ThemeContext';
@@ -42,8 +42,38 @@ const chartCfg = (lineColor: string) => ({
 /* ── component ──────────────────────────────────────────────── */
 export default function ReportsScreen() {
   const { theme, accentColor } = useCustomTheme();
-  const { patients } = useHealth();
+  const { patients, metrics, alerts } = useHealth();
   const router = useRouter();
+
+  // Calculate average heart rate
+  const totalBPM = (metrics || []).reduce((acc: number, cur: any) => acc + (cur.heart_rate || 0), 0);
+  const avgBPM = metrics && metrics.length > 0 ? Math.round(totalBPM / metrics.length) : 73;
+  
+  // Calculate average SpO2
+  const totalSpO2 = (metrics || []).reduce((acc: number, cur: any) => acc + (cur.spo2 || 0), 0);
+  const avgSpO2 = metrics && metrics.length > 0 ? (totalSpO2 / metrics.length).toFixed(1) : '97.4';
+  
+  // Calculate alerts and falls counts
+  const alertCount = (alerts || []).length;
+  const fallCount = (alerts || []).filter((a: any) => (a.alert_type || a.type) === 'CHUTE').length;
+
+  const dynamicWeeklyStats = [
+    { label: 'Moy. BPM', value: String(avgBPM), unit: 'bpm', icon: 'heart', color: '#FF3366', trend: '+2%' },
+    { label: 'SpO2 moy.', value: String(avgSpO2), unit: '%', icon: 'water', color: '#00E5FF', trend: 'Stable' },
+    { label: 'Alertes', value: String(alertCount), unit: 'actuelles', icon: 'warning', color: '#FFB020', trend: 'Système' },
+    { label: 'Chutes', value: String(fallCount), unit: 'détectées', icon: 'shield-checkmark', color: '#00E676', trend: 'Statut' },
+  ];
+
+  // Extract latest metrics (reverse to show chronological order left-to-right)
+  const recentMetrics = [...(metrics || [])].slice(0, 7).reverse();
+  const bpmData = recentMetrics.length > 0 ? recentMetrics.map(m => m.heart_rate || 75) : [72, 75, 71, 80, 74, 68, 70];
+  const spo2Data = recentMetrics.length > 0 ? recentMetrics.map(m => m.spo2 || 98) : [97, 98, 96, 98, 97, 99, 97];
+  const chartLabels = recentMetrics.length > 0 
+    ? recentMetrics.map(m => {
+        const d = new Date(m.timestamp);
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      })
+    : ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top']}>
@@ -79,7 +109,7 @@ export default function ReportsScreen() {
           <>
             {/* ── Stats row ── */}
         <View style={styles.statsGrid}>
-          {WEEKLY_STATS.map((s) => (
+          {dynamicWeeklyStats.map((s) => (
             <GlassCard key={s.label} style={styles.statCard}>
               <View style={[styles.statIconBox, { backgroundColor: s.color + '18' }]}>
                 <Ionicons name={s.icon as any} size={18} color={s.color} />
@@ -106,8 +136,8 @@ export default function ReportsScreen() {
 
           <LineChart
             data={{
-              labels: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
-              datasets: [{ data: [72, 75, 71, 80, 74, 68, 70] }],
+              labels: chartLabels,
+              datasets: [{ data: bpmData }],
             }}
             width={width - 80}
             height={180}
@@ -136,8 +166,8 @@ export default function ReportsScreen() {
 
           <LineChart
             data={{
-              labels: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
-              datasets: [{ data: [97, 98, 96, 98, 97, 99, 97] }],
+              labels: chartLabels,
+              datasets: [{ data: spo2Data }],
             }}
             width={width - 80}
             height={180}
@@ -148,38 +178,7 @@ export default function ReportsScreen() {
           />
         </GlassCard>
 
-        {/* ── Activity bar chart ── */}
-        <GlassCard style={styles.chartCard}>
-          <View style={styles.chartHeader}>
-            <View style={styles.chartTitleRow}>
-              <Ionicons name="flash" size={18} color="#FFB020" />
-              <Text style={[styles.chartTitle, { color: theme.text }]}>Activité Physique</Text>
-            </View>
-            <Text style={[styles.chartPeriod, { color: theme.subtext }]}>kcal estimées</Text>
-          </View>
 
-          <BarChart
-            data={{
-              labels: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
-              datasets: [{ data: [300, 450, 280, 500, 320, 600, 550] }],
-            }}
-            width={width - 80}
-            height={180}
-            yAxisLabel=""
-            yAxisSuffix=""
-            chartConfig={{
-              backgroundColor: 'transparent',
-              backgroundGradientFrom: '#0D1829',
-              backgroundGradientTo: '#0D1829',
-              decimalPlaces: 0,
-              color: (opacity = 1) => `rgba(255, 176, 32, ${opacity})`,
-              labelColor: (opacity = 1) => `rgba(142, 155, 179, ${opacity})`,
-              style: { borderRadius: 16 },
-              propsForBackgroundLines: { stroke: 'rgba(255,255,255,0.04)' },
-            }}
-            style={styles.chart}
-          />
-        </GlassCard>
 
         {/* ── AI Insight card ── */}
         <GlassCard style={styles.insightCard}>
@@ -193,20 +192,36 @@ export default function ReportsScreen() {
             </View>
           </View>
           <Text style={[styles.insightText, { color: theme.subtext }]}>
-            Le rythme cardiaque a été{' '}
-            <Text style={{ color: '#00E676', fontWeight: '700' }}>5% plus stable</Text>
-            {' '}cette semaine par rapport à la semaine dernière.{'\n\n'}
-            Aucune chute ni alerte critique détectée. Le niveau de SpO2 reste
-            dans la{' '}
-            <Text style={{ color: '#00E5FF', fontWeight: '700' }}>plage optimale (96–100%)</Text>.
+            {alertCount > 0 ? (
+              <>
+                Le rythme cardiaque a été stable en moyenne ({avgBPM} BPM). Cependant,{' '}
+                <Text style={{ color: '#FFB020', fontWeight: '700' }}>{alertCount} alerte{alertCount > 1 ? 's' : ''}</Text>
+                {' '}ont été générée{alertCount > 1 ? 's' : ''} cette semaine, dont{' '}
+                <Text style={{ color: '#FF3366', fontWeight: '700' }}>{fallCount} chute{fallCount > 1 ? 's' : ''}</Text>
+                {' '}détectée{fallCount > 1 ? 's' : ''}. Veuillez prêter attention aux signaux et vérifier l'historique.
+              </>
+            ) : (
+              <>
+                Le rythme cardiaque a été{' '}
+                <Text style={{ color: '#00E676', fontWeight: '700' }}>5% plus stable</Text>
+                {' '}cette semaine par rapport à la semaine dernière.{'\n\n'}
+                Aucune chute ni alerte critique détectée. Le niveau de SpO2 reste
+                dans la{' '}
+                <Text style={{ color: '#00E5FF', fontWeight: '700' }}>plage optimale (96–100%)</Text>.
+              </>
+            )}
           </Text>
 
           <View style={styles.insightDivider} />
 
           <View style={styles.insightStatsRow}>
             <View style={styles.insightStat}>
-              <Text style={[styles.insightStatVal, { color: theme.text }]}>7j</Text>
-              <Text style={[styles.insightStatLabel, { color: theme.subtext }]}>Sans alerte critique</Text>
+              <Text style={[styles.insightStatVal, { color: theme.text }]}>
+                {alertCount > 0 ? `${alertCount}` : '7j'}
+              </Text>
+              <Text style={[styles.insightStatLabel, { color: theme.subtext }]}>
+                {alertCount > 0 ? "Alerte(s) active(s)" : "Sans alerte critique"}
+              </Text>
             </View>
             <View style={styles.insightStatSep} />
             <View style={styles.insightStat}>
@@ -215,8 +230,8 @@ export default function ReportsScreen() {
             </View>
             <View style={styles.insightStatSep} />
             <View style={styles.insightStat}>
-              <Text style={[styles.insightStatVal, { color: theme.text }]}>∅ 73</Text>
-              <Text style={[styles.insightStatLabel, { color: theme.subtext }]}>BPM hebdomadaire</Text>
+              <Text style={[styles.insightStatVal, { color: theme.text }]}>∅ {avgBPM}</Text>
+              <Text style={[styles.insightStatLabel, { color: theme.subtext }]}>BPM moyen</Text>
             </View>
             </View>
           </GlassCard>

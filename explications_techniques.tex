@@ -1,0 +1,276 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{positioning, shapes.geometric, arrows.meta}
+
+% Configuration des listings pour le code
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.94}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+\lstset{style=mystyle}
+
+\title{Documentation Technique Détaillée : SmartHealthAlert}
+\author{ISMAEL Ahamada Mmadi \and FALL Mohamed \and MAHAMAT NOUR Youssouf}
+\date{Juin 2026}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+\newpage
+
+\section{Introduction et Vue d'Ensemble}
+Le projet \textbf{SmartHealthAlert} est une solution intégrée de télésurveillance médicale passive conçue pour sécuriser le maintien à domicile ou en institution de personnes vulnérables. Ce système repose sur trois couches logicielles et matérielles interdépendantes :
+\begin{itemize}
+    \item \textbf{La couche physique (IoT) :} Un bracelet à base d'ESP32 qui mesure en continu la fréquence cardiaque, la saturation en oxygène ($SpO_2$) et détecte automatiquement les chutes à l'aide d'un accéléromètre.
+    \item \textbf{La couche serveur (Backend Django) :} Une API REST sécurisée qui héberge la logique métier, un moteur de règles cliniques pour évaluer les anomalies de santé et une base de données relationnelle.
+    \item \textbf{La couche applicative (Mobile Expo/React Native) :} Une interface de supervision destinée aux soignants, intégrant des graphiques de constantes et des alarmes sonores d'urgence.
+\end{itemize}
+
+\section{Architecture Technique et Flux de Données}
+Les données biométriques transitent de manière unidirectionnelle du bracelet vers le serveur, tandis que les notifications et configurations transitent de manière bidirectionnelle entre le serveur et l'application mobile.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+    node distance=1.5cm and 2cm,
+    block/.style={draw, rectangle, minimum width=3cm, minimum height=1.2cm, text width=2.8cm, text centered, rounded corners, fill=blue!10, font=\small},
+    arrow/.style={thick,->,>=stealth}
+]
+    \node[block] (esp) {\textbf{Bracelet (ESP32)}\\Lecture I2C des capteurs};
+    \node[block, right=of esp] (srv) {\textbf{Serveur Django}\\Moteur de règles};
+    \node[block, right=of srv] (app) {\textbf{Application Mobile}\\Supervision \& Alertes};
+    
+    \draw[arrow] (esp) -- node[above, font=\scriptsize] {Metrics JSON} node[below, font=\scriptsize] {(Wi-Fi)} (srv);
+    \draw[arrow] (srv) -- node[above, font=\scriptsize] {Alertes / Jeton} node[below, font=\scriptsize] {(JWT/HTTPS)} (app);
+    \draw[arrow] (app) to[bend right=25] node[below, font=\scriptsize] {Appairage \& Seuils} (srv);
+\end{tikzpicture}
+\caption{Architecture globale d'échange de données}
+\end{figure}
+
+\newpage
+
+\section{Focus Technique : Cycle de Vie des Notifications Push (FCM)}
+L'acheminement en temps réel d'une alerte critique (ex: \texttt{CHUTE} ou bouton \texttt{SOS} pressé) s'effectue via un pipeline asynchrone utilisant Firebase Cloud Messaging (FCM). Ce système garantit que le soignant reçoit l'alerte même si son application mobile est fermée ou si l'appareil est en veille.
+
+\subsection{Pipeline d'Acheminement d'une Notification}
+Le diagramme ci-dessous illustre le parcours d'une alerte, de sa détection sur le bracelet à sa notification sur l'écran du soignant :
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+    node distance=1.5cm and 1cm,
+    step/.style={draw, rectangle, minimum width=5cm, minimum height=1cm, text width=4.8cm, text centered, rounded corners, fill=gray!10, font=\scriptsize},
+    arrow/.style={thick,->,>=stealth}
+]
+    \node[step] (s1) {1. L'ESP32 détecte un impact ($A > 2.5g$) ou SOS pressé. Envoi de \texttt{fall\_detected: true} en POST HTTP.};
+    \node[step, below=of s1] (s2) {2. Le serveur Django reçoit la trame, crée l'alerte \texttt{CHUTE} en base de données et l'associe au patient.};
+    \node[step, below=of s2] (s3) {3. Le serveur récupère les soignants rattachés au patient et extrait leurs jetons FCM (\texttt{fcm\_token}).};
+    \node[step, below=of s3] (s4) {4. Django appelle le SDK Firebase Admin pour pousser le message aux serveurs Google FCM.};
+    \node[step, below=of s4] (s5) {5. FCM route la notification Push vers l'OS de l'appareil cible.};
+    \node[step, below=of s5] (s6) {6. Le smartphone du soignant reçoit le Push, réveille l'écran et déclenche la sonnerie d'alarme.};
+
+    \draw[arrow] (s1) -- (s2);
+    \draw[arrow] (s2) -- (s3);
+    \draw[arrow] (s3) -- (s4);
+    \draw[arrow] (s4) -- (s5);
+    \draw[arrow] (s5) -- (s6);
+\end{tikzpicture}
+\caption{Cycle complet de routage d'une alerte d'urgence}
+\end{figure}
+
+\newpage
+
+\subsection{Enregistrement du Jeton Push (Mobile $\rightarrow$ Django)}
+Pour recevoir des notifications push, le smartphone doit s'enregistrer auprès des services push et envoyer son jeton au serveur Django.
+
+\subsubsection{Côté Application Mobile (React Native / Expo)}
+L'application utilise le package \texttt{expo-notifications} pour demander les permissions au système d'exploitation et récupérer le jeton unique de l'appareil :
+\begin{lstlisting}[language=JavaScript, title=Enregistrement du jeton sur le mobile (services/notifications.ts)]
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
+
+export async function registerForPushNotificationsAsync() {
+  let token;
+  if (Device.isDevice) {
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+    
+    if (existingStatus !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+    
+    if (finalStatus !== 'granted') {
+      console.warn('Habilitation de notification refusee !');
+      return;
+    }
+    
+    // Recupere le jeton Push pour ce projet
+    const projectId = Constants?.expoConfig?.extra?.eas?.projectId;
+    token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  }
+  return token;
+}
+\end{lstlisting}
+
+Une fois le jeton obtenu, le contexte de santé (\texttt{HealthContext.tsx}) le transmet au serveur via l'API REST en utilisant le point d'accès \texttt{PUT /api/users/me/} :
+\begin{lstlisting}[language=JavaScript, title=Transmission du jeton au backend (context/HealthContext.tsx)]
+registerForPushNotificationsAsync().then((pushToken) => {
+  if (pushToken) {
+    // Appel API pour lier le token au compte de l'encadrant
+    api.registerPushToken(token, pushToken);
+  }
+});
+\end{lstlisting}
+
+\subsubsection{Côté Serveur (Django REST Framework)}
+Le jeton est sauvegardé dans le champ \texttt{fcm\_token} du modèle utilisateur personnalisé :
+\begin{lstlisting}[language=Python, title=Sauvegarde du jeton utilisateur (health\_api/views.py)]
+class UserMeView(views.APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def put(self, request):
+        # Permet de mettre a jour le fcm_token de l'utilisateur connecte
+        serializer = UserSerializer(request.user, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+\end{lstlisting}
+
+\subsection{Déclenchement et Envoi du Push (Django $\rightarrow$ Firebase)}
+Lorsqu'un relevé anormal est posté par le bracelet, le backend traite la trame au sein de la méthode \texttt{create} du \texttt{MetricSerializer} et déclenche l'envoi de la notification push via Firebase Admin SDK.
+
+\begin{lstlisting}[language=Python, title=Moteur de règles et déclenchement push (health\_api/serializers.py)]
+# Extrait du MetricSerializer lors de la reception d'une chute ou d'un SOS
+if fall_detected:
+    alerts_to_create.append({"type": "CHUTE", "severity": "CRITICAL"})
+if sos_pressed:
+    alerts_to_create.append({"type": "SOS", "severity": "CRITICAL"})
+
+# Si des alertes critiques sont generees, on notifie les soignants
+if alerts_to_create:
+    supervisors = patient_obj.supervisors.all()
+    for sup in supervisors:
+        for alert_data in alerts_to_create:
+            # 1. Enregistrement en base de donnees
+            Alert.objects.create(
+                patient=patient_obj,
+                notified_user=sup,
+                alert_type=alert_data["type"],
+                severity=alert_data["severity"],
+                status_alert="LEVEE"
+            )
+            # 2. Envoi de la notification push si l'utilisateur a un jeton actif
+            if sup.fcm_token:
+                send_push_notification(
+                    fcm_token=sup.fcm_token,
+                    title=f"Alerte {alert_data['severity']} - {patient_obj.firstname}",
+                    body=f"Patient {patient_obj.lastname} en détresse : {alert_data['type']}.",
+                    data={"patient_id": str(patient_obj.id)}
+                )
+\end{lstlisting}
+
+L'envoi de la notification à l'API Firebase s'effectue via le fichier \texttt{notifications.py} qui intègre la bibliothèque \texttt{firebase-admin} :
+\begin{lstlisting}[language=Python, title=Envoi FCM via Firebase Admin SDK (health\_api/notifications.py)]
+import firebase_admin
+from firebase_admin import messaging
+
+def send_push_notification(fcm_token, title, body, data=None):
+    if not firebase_admin._apps or not fcm_token:
+        return False
+    try:
+        # Construction du message Firebase
+        message = messaging.Message(
+            notification=messaging.Notification(
+                title=title,
+                body=body,
+            ),
+            data=data or {},
+            token=fcm_token,
+        )
+        # Envoi physique
+        response = messaging.send(message)
+        return True
+    except Exception as e:
+        print(f"Echec de l'envoi de la notification Push: {str(e)}")
+        return False
+\end{lstlisting}
+
+\newpage
+
+\section{Moteur de Rétention et Nettoyage de la Base}
+Pour éviter la saturation de la base de données SQLite par le flux continu de métriques générées toutes les 5 secondes par chaque bracelet (représentant 17 280 lignes par patient et par jour), nous avons écrit un script personnalisé d'optimisation de données.
+
+Ce script est implémenté sous forme d'une commande d'administration Django exécutable en tâche cron nocturne :
+\begin{lstlisting}[language=Python, title=Commande Django de nettoyage des métriques (health\_api/management/commands/cleanup\_health\_data.py)]
+from django.core.management.base import BaseCommand
+from django.utils import timezone
+from health_api.models import Metric
+from datetime import timedelta
+
+class Command(BaseCommand):
+    help = "Nettoie les anciennes mesures de sante pour preserver le stockage."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--days", type=int, default=1)
+        parser.add_argument("--hours", type=int, default=24)
+
+    def handle(self, *args, **options):
+        days = options["days"]
+        hours = options["hours"]
+        
+        # Calcul de la date limite de retention
+        if hours != 24:
+            cutoff_date = timezone.now() - timedelta(hours=hours)
+        else:
+            cutoff_date = timezone.now() - timedelta(days=days)
+
+        # Suppression physique des métriques
+        metrics_to_delete = Metric.objects.filter(timestamp__lt=cutoff_date)
+        count = metrics_to_delete.count()
+        metrics_to_delete.delete()
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Succes : {count} metriques brutes supprimees (Retention: 24 heures)"
+            )
+        )
+\end{lstlisting}
+
+Ce mécanisme garantit que la table \texttt{Metric} reste de taille constante (contenant uniquement le flux des dernières 24 heures pour l'affichage temps réel de l'application), tandis que le journal historique des alertes médicales (\texttt{Alert}) n'est jamais nettoyé pour conserver la traçabilité des accidents.
+
+\end{document}

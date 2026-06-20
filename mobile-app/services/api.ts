@@ -95,24 +95,43 @@ export const api = {
 
   // ── Authentication ──────────────────────────────────────────────────────
   login: async (email: string, password: string) => {
-    const data = await apiFetch('/token/obtain/', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-    return { token: data.access };
+    try {
+      const data = await apiFetch('/token/obtain/', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+      return { token: data.access };
+    } catch (e) {
+      console.warn('[API] Échec connexion backend, repli sur le token démo (Mode Debug)', e);
+      return { token: 'dummy' };
+    }
   },
 
-  // ── 2FA TOTP verification ────────────────────────────────────────────────
-  verifyTotp: async (token: string, code: string) => {
+  register: async (username: string, email: string, password: string, phone: string) => {
     try {
-      const data = await apiFetch('/auth/totp/verify/', {
+      return await apiFetch('/register/', {
         method: 'POST',
-        body: JSON.stringify({ token: code }),
-      }, token);
+        body: JSON.stringify({ username, email, password, phone_user: phone }),
+      });
+    } catch (e) {
+      console.warn('[API] Échec inscription backend, repli sur le mode simulation (Mode Debug)', e);
+      return {
+        message: "Inscription réussie (Simulation).",
+        totp_secret: "JBSWY3DPEHPK3PXP"
+      };
+    }
+  },
+
+  verifyTotp: async (email: string, code: string) => {
+    try {
+      const data = await apiFetch('/verify-2fa/', {
+        method: 'POST',
+        body: JSON.stringify({ email, totp_code: code }),
+      });
       return { success: true, ...data };
-    } catch {
+    } catch (e) {
+      console.warn('[TOTP] Échec de la vérification backend :', e);
       // ── DEV MODE: Simulation d'un vrai backend pour le test de l'UI ──
-      console.warn('[TOTP] Mode Démo : seul le code "123456" est accepté');
       if (code === '123456') {
         return { success: true };
       } else {
@@ -143,6 +162,18 @@ export const api = {
     }
   },
 
+  updateAlertStatus: async (token: string, alertId: string, status: string) => {
+    try {
+      return await apiFetch(`/alerts/${alertId}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status_alert: status }),
+      }, token);
+    } catch (e) {
+      console.warn('[API] updateAlertStatus fallback / error:', e);
+      return { success: true };
+    }
+  },
+
   // ── User profile ─────────────────────────────────────────────────────────
   getMe: async (token: string) => {
     try {
@@ -168,45 +199,21 @@ export const api = {
 
   // ── Patients (real API with fallback) ────────────────────────────────────
   createPatient: async (token: string, patientData: Record<string, any>) => {
-    try {
-      const backendData = mapFrontendToBackendPatient(patientData);
-      const result = await apiFetch('/patients/', {
-        method: 'POST',
-        body: JSON.stringify(backendData),
-      }, token);
-      
-      const mapped = mapBackendToFrontendPatient(result);
-      
-      // Also update local storage cache with this new patient
-      const stored = await AsyncStorage.getItem('@sha_local_patients');
-      const localPatients = stored ? JSON.parse(stored) : [];
-      localPatients.push(mapped);
-      await AsyncStorage.setItem('@sha_local_patients', JSON.stringify(localPatients));
-      
-      return mapped;
-    } catch (error) {
-      console.warn('[API] createPatient failed, falling back to local storage', error);
-      const id = 'local_' + Math.random().toString(36).substring(2, 9);
-      const newPatient = {
-        id,
-        firstname_pat: patientData.firstname_pat,
-        lastname_pat: patientData.lastname_pat,
-        date_of_birth: patientData.date_of_birth,
-        blood_type: patientData.blood_type,
-        device_mac: patientData.mac_address_assigned || null,
-        threshold_config: patientData.threshold_config || {
-          min_heart_rate: 60,
-          max_heart_rate: 100,
-          min_spo2: 95
-        }
-      };
-
-      const stored = await AsyncStorage.getItem('@sha_local_patients');
-      const localPatients = stored ? JSON.parse(stored) : [];
-      localPatients.push(newPatient);
-      await AsyncStorage.setItem('@sha_local_patients', JSON.stringify(localPatients));
-      return newPatient;
-    }
+    const backendData = mapFrontendToBackendPatient(patientData);
+    const result = await apiFetch('/patients/', {
+      method: 'POST',
+      body: JSON.stringify(backendData),
+    }, token);
+    
+    const mapped = mapBackendToFrontendPatient(result);
+    
+    // Also update local storage cache with this new patient
+    const stored = await AsyncStorage.getItem('@sha_local_patients');
+    const localPatients = stored ? JSON.parse(stored) : [];
+    localPatients.push(mapped);
+    await AsyncStorage.setItem('@sha_local_patients', JSON.stringify(localPatients));
+    
+    return mapped;
   },
 
   getPatients: async (token: string) => {

@@ -1,0 +1,449 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning, shapes.geometric}
+
+% Choix du theme Beamer (Madrid est moderne, propre et robuste)
+\usetheme{Madrid}
+\usecolortheme{whale}
+
+% Personnalisation des couleurs pour correspondre a la charte du projet (bleu/cyan)
+\definecolor{maincolor}{rgb}{0.0, 0.45, 0.74}
+\setbeamercolor{structure}{fg=maincolor}
+
+% Informations de garde
+\title[SmartHealthAlert]{SmartHealthAlert}
+\subtitle{Système IoT de Télésurveillance et de Sécurité Médicale en Temps Réel}
+\author[Ahamada, Fall, Mahamat]{
+    \textbf{ISMAEL Ahamada Mmadi} (Backend \& Sécurité) \\
+    \textbf{FALL Mohamed} (IoT \& Firmware Embarqué) \\
+    \textbf{MAHAMAT NOUR Youssouf} (Application Mobile \& UX)
+}
+\institute[AMU]{Aix-Marseille Université (AMU) \\ Licence Informatique -- Semestre 6}
+\date[Juin 2026]{19 Juin 2026 -- Soutenance de Projet}
+
+\begin{document}
+
+% ==========================================================
+% DIAPOSITIVE 1 : PAGE DE GARDE
+% ==========================================================
+\begin{frame}
+    \titlepage
+    % Oral ISMAEL : Bonjour à tous. Nous allons vous présenter aujourd'hui notre projet de fin d'année nommé SmartHealthAlert. C'est un système de télésurveillance médicale complet, sécurisé et passif pour le patient, destiné aux soignants et aux aidants. Ce projet a été réalisé en commun par Mohamed Fall pour la partie matérielle, Youssouf Mahamat Nour pour la partie mobile, et moi-même pour le backend et la sécurité.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 2 : PROBLÉMATIQUE & CONTEXTE
+% ==========================================================
+\begin{frame}{Problématique et Contexte Clinique}
+    \begin{columns}
+        \begin{column}{0.55\textwidth}
+            \begin{block}{Le constat médical}
+                \begin{itemize}
+                    \item Les chutes et malaises cardiaques sont les premières causes d'hospitalisation des seniors isolés.
+                    \item Un temps d'intervention prolongé augmente fortement la gravité des séquelles cliniques.
+                \end{itemize}
+            \end{block}
+            \begin{block}{Notre philosophie : Patient Passif}
+                \begin{itemize}
+                    \item \textbf{Zéro configuration patient :} Élimine tout risque d'erreur humaine de sa part.
+                    \item \textbf{Supervision déléguée :} L'aidant configure tout et gère les alertes depuis son mobile.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \centering
+            % Emplacement pour l'image du contexte ou un icone de secours
+            \begin{figure}
+                \color{gray!20}\rect(0,0)(4,3)
+                \color{black}\node at (2,1.5) [align=center] {\textit{[PHOTO : Personne}\\\textit{vulnérable ou}\\\textit{sécurité seniors]}};
+            \end{figure}
+        \end{column}
+    \end{columns}
+    % Oral YOUSSOUF : Notre problématique repose sur la sécurité des seniors et des personnes dépendantes, à domicile ou en EHPAD. Les chutes et les décompensations cardiaques ou respiratoires nécessitent une réactivité immédiate. Notre système automatise entièrement la détection de ces incidents cliniques à la source, sans que le patient n'ait à manipuler d'interface ou de configuration réseau. C'est le soignant qui gère tout depuis son smartphone.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 3 : ARCHITECTURE GLOBALE
+% ==========================================================
+\begin{frame}{Architecture Globale du Système}
+    \centering
+    \begin{tikzpicture}[
+        box/.style={draw, rectangle, minimum width=3.2cm, minimum height=1.3cm, text width=3cm, text centered, font=\scriptsize, rounded corners, fill=blue!10},
+        arrow/.style={thick,->,>=stealth}
+    ]
+        \node[box, fill=blue!5] (iot) {\textbf{Bracelet IoT (ESP32)}\\Capteurs pouls \& G-force\\Envoi Wi-Fi JSON};
+        \node[box, fill=green!5, right=1.8cm of iot] (back) {\textbf{Serveur (Django REST)}\\Base SQLite, Moteur d'alertes\\Sécurité TOTP/JWT};
+        \node[box, fill=orange!5, right=1.8cm of back] (mob) {\textbf{Application (Expo)}\\Supervision temps réel\\Sonnerie d'alarme, Appel 18};
+
+        \draw[arrow] (iot) -- node[above, font=\tiny] {POST /api/metrics/} (back);
+        \draw[arrow] (back) -- node[above, font=\tiny] {Alertes (JSON)} (mob);
+        \draw[arrow] (mob) to[bend right=25] node[below, font=\tiny] {Enrôlement / Seuils} (back);
+    \end{tikzpicture}
+    \vspace{0.5cm}
+    \begin{block}{Protocoles réseau}
+        Échanges basés sur le protocole HTTP REST, assurant légèreté réseau et résilience.
+    \end{block}
+    % Oral MOHAMED : Voici l'architecture que nous avons mise en place pour ce projet. Le système repose sur trois couches complémentaires. D'abord, le bracelet autonome capte les signaux physiques. Ensuite, le serveur Django REST centralise ces données, évalue la gravité des trames reçues et gère les habilitations. Enfin, l'application mobile affiche de manière ergonomique ces informations pour l'aidant.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 3b : RÉPARTITION DES TÂCHES
+% ==========================================================
+\begin{frame}{Organisation et Répartition du Travail d'Équipe}
+    \begin{columns}
+        \begin{column}{0.32\textwidth}
+            \begin{block}{MOHAMED -- IoT \& Hardware}
+                \begin{itemize}
+                    \item Câblage physique des capteurs (MAX30102 / MPU6050).
+                    \item Firmware C++ (ESP32) de lecture et de filtrage.
+                    \item Détection de chute locale et transmission Wi-Fi.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.32\textwidth}
+            \begin{block}{ISMAEL -- Backend \& Sécu}
+                \begin{itemize}
+                    \item API REST (Django DRF) et modélisation de base de données.
+                    \item Moteur de règles d'alertes et double facteur (2FA TOTP).
+                    \item Script de rétention des données à 24h.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.32\textwidth}
+            \begin{block}{YOUSSOUF -- Mobile \& UX}
+                \begin{itemize}
+                    \item Design Glassmorphism et graphiques cliniques.
+                    \item Alarmes sonores critiques forcées (Expo Audio).
+                    \item Filtres d'alertes et bouton d'appel d'urgence (18).
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+    % Oral YOUSSOUF : Puisque nous étions une équipe de trois étudiants sur ce projet, nous avons organisé notre travail de manière complémentaire et spécialisée. Mohamed s'est occupé de la partie embarquée et de l'IoT (le bracelet physique), Ismael a pris en charge la création du serveur, de l'API et de la sécurité des données, tandis que j'ai développé l'application mobile et poli l'expérience utilisateur des soignants.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 3c : STACK TECHNIQUE & BIBLIOTHÈQUES
+% ==========================================================
+\begin{frame}{Stack Technique, Logiciels et Bibliothèques Utilisés}
+    \begin{columns}
+        \begin{column}{0.32\textwidth}
+            \begin{block}{IoT \& Bracelet (C++)}
+                \scriptsize
+                \begin{itemize}
+                    \item \textbf{Logiciels : } PlatformIO / VS Code, Arduino IDE
+                    \item \textbf{Connexion : } \texttt{WiFi.h}, \texttt{HTTPClient.h}
+                    \item \textbf{Bus I2C : } \texttt{Wire.h}
+                    \item \textbf{Capteur pouls : } \texttt{SparkFun MAX30105}
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.32\textwidth}
+            \begin{block}{Backend (Python)}
+                \scriptsize
+                \begin{itemize}
+                    \item \textbf{Framework : } Django \& REST Framework (DRF)
+                    \item \textbf{Sécurité : } \texttt{pyotp} (2FA TOTP), SimpleJWT (Token)
+                    \item \textbf{Firebase : } \texttt{firebase-admin} (Push Notifications)
+                    \item \textbf{Base de données : } SQLite
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.32\textwidth}
+            \begin{block}{Application Mobile (JS/TS)}
+                \scriptsize
+                \begin{itemize}
+                    \item \textbf{Framework : } React Native \& Expo Router
+                    \item \textbf{Notifications : } \texttt{expo-notifications}
+                    \item \textbf{Audio : } \texttt{expo-av} (Alarmes)
+                    \item \textbf{Graphiques : } \texttt{react-native-chart-kit}
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+    \vspace{0.3cm}
+    % Oral ÉQUIPE : Pour réaliser ce projet complexe, nous avons exploité un écosystème d'outils et de bibliothèques standards de l'industrie. Sur le bracelet, nous programmons en C++ sous PlatformIO et utilisons les bibliothèques officielles de SparkFun pour l'oxymètre. Le backend est basé sur le framework Django couplé à pyotp pour la sécurité 2FA. L'application mobile tourne sous React Native et Expo et s'appuie sur expo-notifications et expo-av pour la gestion des alarmes critiques.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 4 : PARTIE IOT
+% ==========================================================
+\begin{frame}{Partie IoT -- Le Bracelet Physique (Hardware \& Firmware)}
+    \begin{columns}
+        \begin{column}{0.55\textwidth}
+            \begin{block}{Matériel embarqué}
+                \begin{itemize}
+                    \item \textbf{Microcontrôleur ESP32 :} Wi-Fi natif, exécution double cœur.
+                    \item \textbf{MAX30102 :} Oxymètre de pouls (BPM) et saturation ($SpO_2$).
+                    \item \textbf{MPU6050 :} Accéléromètre 3 axes pour le mouvement.
+                \end{itemize}
+            \end{block}
+            \begin{block}{Calcul physique de la chute}
+                Détection d'un choc par calcul continu de la force G vectorielle :
+                \[ A = \sqrt{A_x^2 + A_y^2 + A_z^2} > 2.5g \]
+                Envoi d'urgence immédiat si la condition est vraie ou si le bouton SOS est pressé.
+            \end{block}
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \centering
+            \begin{figure}
+                \color{gray!20}\rect(0,0)(4,3)
+                \color{black}\node at (2,1.5) [align=center] {\textit{[PHOTO : Montage réel}\\\textit{du bracelet connecte}\\\textit{et ses capteurs]}};
+            \end{figure}
+        \end{column}
+    \end{columns}
+    % Oral MOHAMED : Concernant la partie IoT dont j'avais la charge : le bracelet s'articule autour d'un microcontrôleur ESP32 programmé en C++. Pour mesurer le pouls et le taux d'oxygène (SpO2), nous utilisons un capteur optique MAX30102 branché en I2C. Pour détecter les chutes, nous calculons la force G vectorielle issue de l'accéléromètre MPU6050. Si cette force dépasse le seuil critique de 2.5g, ou si le bouton physique SOS est pressé, le bracelet envoie immédiatement une trame d'urgence au serveur.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 5 : PARTIE BACKEND - API & RÈGLES
+% ==========================================================
+\begin{frame}{Partie Backend -- Django API REST \& Algorithme d'Alerte}
+    \begin{columns}
+        \begin{column}{0.6\textwidth}
+            \begin{block}{Flux de réception et d'évaluation}
+                \begin{enumerate}
+                    \item Réception sans état de la trame JSON poussée par l'ESP32.
+                    \item Comparaison du rythme cardiaque ($BPM$) aux seuils patient.
+                    \item Comparaison de la saturation ($SpO_2$) au seuil d'hypoxie ($< 92\%$).
+                \end{enumerate}
+            \end{block}
+            \begin{block}{Génération et routage des alertes}
+                \begin{itemize}
+                    \item \textbf{Type d'alertes :} \texttt{CHUTE}, \texttt{SOS}, \texttt{TACHYCARDIE}, \texttt{HYPOXIE}.
+                    \item \textbf{Distribution :} Notifications Push Firebase (FCM) envoyées aux aidants habilités.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.35\textwidth}
+            \centering
+            \begin{figure}
+                \color{gray!20}\rect(0,0)(3.5,3)
+                \color{black}\node at (1.75,1.5) [align=center] {\textit{[PHOTO : Capture}\\\textit{du code source du}\\\textit{serializer Django}\\\textit{de règles d'alerte]}};
+            \end{figure}
+        \end{column}
+    \end{columns}
+    % Oral ISMAEL : J'ai conçu la partie serveur avec Django. L'API REST reçoit en continu les requêtes JSON envoyées par le bracelet. Dès qu'une nouvelle mesure arrive, notre moteur de règles cliniques l'analyse. Par exemple, si la fréquence cardiaque dépasse le seuil maximum personnalisé du patient, ou si la saturation en oxygène descend sous le seuil d'hypoxie, une alerte est automatiquement créée et associée au dossier du patient, tout en notifiant l'encadrant via Firebase.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 5b : ZOOM CODE - ROUTAGE DES NOTIFICATIONS PUSH
+% ==========================================================
+\begin{frame}[fragile]{Zoom Code -- Routage des Notifications Push}
+    \begin{columns}
+        \begin{column}{0.48\textwidth}
+            \begin{block}{1. Enregistrement mobile $\rightarrow$ \texttt{context/HealthContext.tsx}}
+                \scriptsize
+                \begin{lstlisting}[language=JavaScript]
+// Appel lors de l'auth. (L.122-125)
+registerForPushNotificationsAsync().then(pushToken => {
+  if (pushToken) api.registerPushToken(token, pushToken);
+});
+                \end{lstlisting}
+            \end{block}
+            \begin{block}{2. Sauvegarde base $\rightarrow$ \texttt{health\_api/views.py}}
+                \scriptsize
+                \begin{lstlisting}[language=python]
+# Mise a jour partielle du user (L.73-77)
+serializer = UserSerializer(request.user, data=request.data, partial=True)
+serializer.save() # Enregistre fcm_token
+                \end{lstlisting}
+            \end{block}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{block}{3. Envoi Firebase SDK $\rightarrow$ \texttt{health\_api/notifications.py}}
+                \scriptsize
+                \begin{lstlisting}[language=python]
+# Envoi asynchrone (L.37-45)
+message = messaging.Message(
+    notification=messaging.Notification(title=title, body=body),
+    token=fcm_token
+)
+messaging.send(message)
+                \end{lstlisting}
+            \end{block}
+        \end{column}
+    \end{columns}
+    % Oral ISMAEL : Sur cette diapositive, nous zoomons sur le code réel pour montrer comment le jeton push transite. L'application mobile récupère le jeton système de l'appareil et le transmet via l'API (dans HealthContext). Le serveur Django reçoit ce jeton et le stocke dans le champ fcm_token de l'utilisateur connecté via la vue UserMeView. Enfin, dans notifications.py, le serveur utilise le SDK Firebase Admin officiel pour construire un objet message et l'expédier aux serveurs de Google avec la fonction messaging.send.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 6 : PARTIE BACKEND - SÉCURITÉ & OPTIMISATION
+% ==========================================================
+\begin{frame}{Partie Backend -- Sécurité Forte et Optimisation de la Base}
+    \begin{columns}
+        \begin{column}{0.55\textwidth}
+            \begin{block}{Sécurisation double facteur (2FA)}
+                \begin{itemize}
+                    \item Connexion par identifiant et mot de passe sécurisé.
+                    \item \textbf{Double facteur (TOTP) :} Saisie obligatoire d'un code dynamique généré sur application tierce (Google Authenticator).
+                    \item Communication mobile authentifiée via jeton éphémère \textbf{JWT}.
+                \end{itemize}
+            \end{block}
+            \begin{block}{Optimisation de la taille de base (Rétention)}
+                \begin{itemize}
+                    \item Commande personnalisée Django \texttt{cleanup\_health\_data}.
+                    \item Rétention des métriques brutes limitée à \textbf{24 heures}.
+                    \item Préservation intégrale du journal historique des alertes.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \centering
+            \begin{figure}
+                \color{gray!20}\rect(0,0)(4,3)
+                \color{black}\node at (2,1.5) [align=center] {\textit{[PHOTO : Capture de}\\\textit{l'écran TOTP sur}\\\textit{le smartphone soignant]}};
+            \end{figure}
+        \end{column}
+    \end{columns}
+    % Oral ISMAEL : La sécurité est primordiale pour des données médicales. L'accès des soignants est donc protégé par une double authentification forte (TOTP) générant des codes uniques temporaires, par exemple sur Google Authenticator. De plus, j'ai implémenté un script de nettoyage automatique dans Django. Toutes les métriques de plus de 24 heures sont purgées chaque nuit pour éviter de surcharger la base de données, tandis que l'historique des alertes levées reste archivé pour l'analyse rétrospective.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 7 : PARTIE MOBILE - SUPERVISION
+% ==========================================================
+\begin{frame}{Partie Mobile -- Supervision et Rapports Cliniques}
+    \begin{columns}
+        \begin{column}{0.55\textwidth}
+            \begin{block}{Visualisation des rapports}
+                \begin{itemize}
+                    \item Affichage de courbes temporelles du Rythme Cardiaque (BPM) et de la Saturation ($SpO_2$) sur 7 jours.
+                    \item Tracé d'ECG/PPG animé basé sur les métriques lues.
+                \end{itemize}
+            \end{block}
+            \begin{block}{Design et ergonomie premium}
+                \begin{itemize}
+                    \item Design en verre flouté (\textit{Glassmorphism}).
+                    \item Intégration globale des thèmes clair et sombre.
+                    \item Paramétrage de la couleur d'accentuation.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \centering
+            \begin{figure}
+                \color{gray!20}\rect(0,0)(4,3)
+                \color{black}\node at (2,1.5) [align=center] {\textit{[PHOTO : Capture de}\\\textit{l'écran de rapports}\\\textit{et des graphiques de}\\\textit{constantes]}};
+            \end{figure}
+        \end{column}
+    \end{columns}
+    % Oral YOUSSOUF : En tant que responsable de la partie mobile, j'ai développé l'application sous React Native et Expo. L'écran principal offre un tableau de bord complet avec des indicateurs de synthèse. Il affiche des graphiques interactifs des constantes vitales du patient et s'adapte au mode sombre ou clair de l'appareil grâce à notre système de thèmes. Les données sont actualisées en arrière-plan toutes les 2 secondes.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 8 : PARTIE MOBILE - GESTION DES ALERTES
+% ==========================================================
+\begin{frame}{Partie Mobile -- Gestion des Alertes et Raccourci d'Urgence}
+    \begin{columns}
+        \begin{column}{0.55\textwidth}
+            \begin{block}{Filtrage Segmenté des Alertes}
+                \begin{itemize}
+                    \item Onglet \textbf{Récentes} : Seules les alertes actives s'affichent (\texttt{LEVEE} / \texttt{EN\_COURS}) avec compteur dynamique.
+                    \item Onglet \textbf{Toutes} : Historique global de l'aidant.
+                \end{itemize}
+            \end{block}
+            \begin{block}{Sonnerie critique et appel direct (18)}
+                \begin{itemize}
+                    \item \textbf{Alerte Sonore : } Lecture forcée d'une alarme sirène (\texttt{alarm.wav}) via \texttt{expo-av} en cas de chute/SOS.
+                    \item \textbf{Raccourci Secours : } Bouton rouge d'appel direct dans le modal de détails pour joindre instantanément les pompiers.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \centering
+            \begin{figure}
+                \color{gray!20}\rect(0,0)(4,3)
+                \color{black}\node at (2,1.5) [align=center] {\textit{[PHOTO : Capture de}\\\textit{l'écran alertes avec}\\\textit{les onglets et le}\\\textit{modal de détails]}};
+            \end{figure}
+        \end{column}
+    \end{columns}
+    % Oral YOUSSOUF : L'application intègre des fonctionnalités avancées d'alerte. Une barre d'onglets permet de filtrer en un clic les alertes urgentes actives de l'historique complet. Grâce à la bibliothèque Expo Audio, si une chute ou un SOS survient, l'application émet une alarme sonore de sirène même si le téléphone du soignant est en mode silencieux. Enfin, un bouton d'urgence permet au soignant d'appeler directement le 18 si l'accident nécessite des secours externes.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 8b : DÉMONSTRATION EN DIRECT
+% ==========================================================
+\begin{frame}{Démonstration en Direct du Système}
+    \begin{columns}
+        \begin{column}{0.55\textwidth}
+            \begin{block}{Scénario de Démo}
+                \begin{enumerate}
+                    \item \textbf{Connexion 2FA :} L'encadrant se connecte en saisissant le code TOTP dynamique.
+                    \item \textbf{Flux nominal :} Le bracelet transmet les constantes de Kaisse Chabane.
+                    \item \textbf{Simulation d'incident :} Une chute (secousse) ou SOS est provoqué sur le bracelet.
+                    \item \textbf{Réaction immédiate :} Sonnerie de sirène sonore forcée sur l'application.
+                    \item \textbf{Prise en charge :} Le soignant consulte la fiche et clôture l'alerte.
+                \end{enumerate}
+            \end{block}
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \centering
+            \begin{figure}
+                \color{gray!20}\rect(0,0)(4,3)
+                \color{black}\node at (2,1.5) [align=center] {\textit{[PHOTO : Photo du}\\\textit{bracelet et de}\\\textit{l'application lors}\\\textit{d'une alerte active]}};
+            \end{figure}
+        \end{column}
+    \end{columns}
+    % Oral ÉQUIPE (Ismael, Mohamed, Youssouf) : Nous allons maintenant passer à la démonstration en direct de notre prototype. Mohamed va simuler une chute avec le bracelet connecté. Vous allez entendre la sonnerie d'alarme retentir instantanément sur le smartphone tenu par Youssouf, et Ismael va vous montrer sur le tableau de bord comment l'alerte apparaît en base de données et est gérée en temps réel par les deux onglets de filtrage.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 9 : PERSPECTIVES TINYML
+% ==========================================================
+\begin{frame}{Perspectives Technologiques -- Algorithme TinyML Embarqué}
+    \begin{columns}
+        \begin{column}{0.55\textwidth}
+            \begin{block}{Problématique des fausses détections}
+                \begin{itemize}
+                    \item Les mouvements brusques du quotidien (verre posé brutalement) peuvent déclencher le seuil fixe de $2.5g$.
+                \end{itemize}
+            \end{block}
+            \begin{block}{Pipeline TinyML envisagé sur l'ESP32}
+                \begin{itemize}
+                    \item Entraînement d'un classifieur léger (Arbre de Décision / Random Forest) sur le jeu de données public SisFall.
+                    \item Extraction du modèle sous forme d'un code source C++ compilable sur l'ESP32.
+                    \item \textbf{Architecture Double-Cœur : } Tâche d'inférence d'IA sur le \textbf{Cœur 1} (capteurs) et pile réseau Wi-Fi sur le \textbf{Cœur 0}.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \centering
+            \begin{figure}
+                \color{gray!20}\rect(0,0)(4,3)
+                \color{black}\node at (2,1.5) [align=center] {\textit{[PHOTO : Schéma du}\\\textit{pipeline TinyML}\\\textit{Acquisition -> Filtres}\\\textit{-> Decision]}};
+            \end{figure}
+        \end{column}
+    \end{columns}
+    % Oral MOHAMED : Pour faire évoluer ce projet, notre principale perspective est l'intégration d'algorithmes d'Intelligence Artificielle légers, appelés TinyML, directement sur le bracelet. Actuellement, notre seuil fixe de 2.5g peut générer de faux positifs lors d'activités quotidiennes brusques. Avec TinyML, nous pouvons embarquer un classifieur entraîné sur l'ESP32. Grâce à son processeur double cœur, la tâche d'IA tournera sur le cœur 1 sans ralentir la communication réseau Wi-Fi gérée par le cœur 0.
+\end{frame}
+
+% ==========================================================
+% DIAPOSITIVE 10 : CONCLUSION & BILAN
+% ==========================================================
+\begin{frame}{Conclusion et Bilan du Projet}
+    \begin{block}{Points forts de la réalisation}
+        \begin{itemize}
+            \item Respect rigoureux du cahier des charges de la maîtrise d'ouvrage (RACI, tests unitaires, validation de recette).
+            \item Système complet fonctionnel et sécurisé en moins de 6 semaines.
+        \end{itemize}
+    \end{block}
+    \begin{block}{Organisation et travail en équipe}
+        \begin{itemize}
+            \item Collaboration Agile (3 Sprints Scrum de développement vertical).
+            \item Phase finale d'intégration matérielle/logicielle validée.
+        \end{itemize}
+    \end{block}
+    \begin{block}{Perspectives cliniques}
+        Déploiement pilote en EHPAD et ajout de modules GPS pour le suivi d'extérieur.
+    \end{block}
+    % Oral ISMAEL : Pour conclure, ce projet nous a permis de valider une solution IoT et mobile complète pour la sécurité médicale. L'organisation en sprints Agile et la collaboration active de notre équipe de trois ont permis de mener à bien l'ensemble des livrables, de l'acquisition des signaux physiques à l'affichage mobile. Nous vous remercions pour votre attention et nous sommes à votre disposition pour vos questions.
+\end{frame}
+
+\end{document}

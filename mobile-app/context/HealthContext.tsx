@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Audio } from 'expo-av';
 import { api } from '@/services/api';
 import { registerForPushNotificationsAsync } from '@/services/notifications';
 
@@ -18,6 +19,7 @@ export function HealthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const appState    = useRef(AppState.currentState);
+  const knownAlertIds = useRef<Set<string>>(new Set());
 
   // ── Restore token on startup ─────────────────────────────────────────────
   useEffect(() => {
@@ -53,6 +55,27 @@ export function HealthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   };
 
+  // ── Alarm playback ────────────────────────────────────────────────────────
+  const triggerAlarmSound = async () => {
+    try {
+      await Audio.setAudioModeAsync({
+        playsInSilentModeIOS: true,
+        staysActiveInBackground: true,
+      });
+      const { sound } = await Audio.Sound.createAsync(
+        require('../assets/alarm.wav')
+      );
+      await sound.playAsync();
+      sound.setOnPlaybackStatusUpdate((status) => {
+        if (status.isLoaded && status.didJustFinish) {
+          sound.unloadAsync();
+        }
+      });
+    } catch (error) {
+      console.error('[HealthContext] Failed to play alarm sound:', error);
+    }
+  };
+
   // ── Data refresh ─────────────────────────────────────────────────────────
   const refreshData = async (currentToken?: string) => {
     const tok = currentToken ?? token;
@@ -76,7 +99,30 @@ export function HealthProvider({ children }: { children: React.ReactNode }) {
         setDevice(null);
       } else {
         setMetrics(Array.isArray(m) ? m : []);
-        setAlerts(Array.isArray(a) ? a : []);
+        
+        const newAlerts = Array.isArray(a) ? a : [];
+        const isFirstLoad = knownAlertIds.current.size === 0;
+        let playAlertSound = false;
+
+        newAlerts.forEach((alert: any) => {
+          const alertId = String(alert.id);
+          const type = alert.alert_type || alert.type || 'INCONNU';
+          const status = alert.status_alert || alert.status || 'LEVEE';
+
+          if (!knownAlertIds.current.has(alertId)) {
+            knownAlertIds.current.add(alertId);
+            // Si ce n'est pas le premier chargement, et que l'alerte est critique et non traitée (LEVEE)
+            if (!isFirstLoad && (type === 'CHUTE' || type === 'SOS') && status === 'LEVEE') {
+              playAlertSound = true;
+            }
+          }
+        });
+
+        if (playAlertSound) {
+          triggerAlarmSound();
+        }
+
+        setAlerts(newAlerts);
         setDevice(Array.isArray(d) && d.length > 0 ? d[0] : null);
       }
       setUser(u);
@@ -151,7 +197,7 @@ export function HealthProvider({ children }: { children: React.ReactNode }) {
         setUser, isLoading,
         login, logout, refreshData,
         // Convenience: count of unread alerts
-        unreadAlertsCount: alerts.filter((a: any) => a.status === 'LEVEE').length,
+        unreadAlertsCount: alerts.filter((a: any) => (a.status_alert || a.status) === 'LEVEE').length,
       }}
     >
       {children}

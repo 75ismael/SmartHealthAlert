@@ -12,7 +12,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "user_type", "phone_user"]
+        fields = ["id", "username", "email", "phone_user"]
         read_only_fields = ["id"]
 
 

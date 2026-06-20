@@ -184,7 +184,7 @@ export default function HomeScreen() {
         <Ionicons name="warning" size={32} color="#FFF" style={styles.fallIcon} />
         <View style={styles.fallTextCol}>
           <Text style={styles.fallTitle}>CHUTE DÉTECTÉE</Text>
-          <Text style={styles.fallSubtitle}>Impact et immobilité enregistrés par le capteur TinyML.</Text>
+          <Text style={styles.fallSubtitle}>Impact et immobilité enregistrés par le capteur MPU6050.</Text>
         </View>
       </View>
     );

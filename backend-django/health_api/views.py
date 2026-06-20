@@ -11,6 +11,7 @@ from .serializers import (
     AlertSerializer,
     RegisterSerializer,
     VerifyTOTPSerializer,
+    UserSerializer,
 )
 
 User = get_user_model()

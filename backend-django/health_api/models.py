@@ -140,7 +140,7 @@ class Alert(models.Model):
     """Journal des alertes générées par le backend et routées vers les encadrants"""
 
     ALERT_TYPES = (
-        ("CHUTE", "Chute Détectée (TinyML)"),
+        ("CHUTE", "Chute Détectée (Seuil physique / IA en perspective)"),
         ("SOS", "Bouton Urgence Prescrit"),
         ("TACHYCARDIE", "Seuil Rythme Cardiaque Haut Dépassé"),
         ("BRADYCARDIE", "Seuil Rythme Cardiaque Bas Dépassé"),

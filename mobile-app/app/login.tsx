@@ -32,7 +32,7 @@ export default function LoginScreen() {
       const data = await login(email, password);
       if (data?.success) {
         // Au lieu de rediriger directement vers (tabs), on passe à l'étape TOTP
-        router.push({ pathname: '/totp', params: { tempToken: data.token } });
+        router.push({ pathname: '/totp', params: { tempToken: data.token, email: email } });
       } else {
         alert('Échec de la connexion. Vérifiez vos identifiants.');
       }

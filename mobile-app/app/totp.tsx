@@ -18,7 +18,7 @@ import { api } from '@/services/api';
 
 export default function TotpScreen() {
   const router = useRouter();
-  const { tempToken } = useLocalSearchParams(); 
+  const { tempToken, email } = useLocalSearchParams(); 
   const { login: finishLogin } = useHealth();
   
   const [code, setCode] = useState(['', '', '', '', '', '']);
@@ -79,11 +79,13 @@ export default function TotpScreen() {
     setError('');
 
     try {
-      const res = await api.verifyTotp(tempToken as string, fullCode);
+      const res = await api.verifyTotp((email || '') as string, fullCode);
       
       if (res.success) {
-        // En mode démo, on simule le login final avec le token temporaire qui est en fait le vrai JWT
-        await finishLogin("dummy", "dummy"); 
+        // Si on a un vrai token, on est déjà connecté dans le context. Sinon (mode démo), on simule.
+        if (!tempToken || tempToken === 'dummy') {
+          await finishLogin("dummy", "dummy"); 
+        }
         router.replace('/(tabs)');
       } else {
         setError('Code incorrect. Veuillez réessayer.');

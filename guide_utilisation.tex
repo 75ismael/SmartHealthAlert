@@ -1,0 +1,151 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{titlesec}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+}
+
+\title{\Huge \textbf{Guide d'Utilisation} \\ \large \textbf{Système de Sécurité Médicale SmartHealthAlert}}
+\author{Équipe Projet SmartHealthAlert}
+\date{18 Mai 2026}
+
+\begin{document}
+
+\maketitle
+\newpage
+
+\section{Introduction et Concept d'Administration Déléguée}
+Le système \textbf{SmartHealthAlert} est un dispositif médical connecté de détection des chutes et de supervision des constantes vitales (rythme cardiaque et saturation en oxygène). Il repose sur le concept de \textbf{l'administration déléguée} : le patient fragile ou vulnérable porte le bracelet de façon passive et n'a aucune configuration technique à réaliser. L'ensemble de la gestion des profils de santé, du paramétrage des seuils d'alertes et de l'appairage matériel est réalisé par l'aidant ou le soignant (appelé l'\textbf{Encadrant}) depuis son application mobile dédiée.
+
+\section{Prérequis et Configuration Matérielle}
+Avant de démarrer le système, assurez-vous de disposer des éléments suivants :
+\begin{itemize}
+    \item Le bracelet connecté SmartHealthAlert (microcontrôleur ESP32 équipé des capteurs MPU6050 et MAX30102).
+    \item Une alimentation micro-USB (ou batterie externe) pour alimenter le bracelet.
+    \item Un smartphone (Android ou iOS) disposant de l'application mobile et connecté à Internet.
+    \item Un réseau Wi-Fi local disponible (le bracelet s'y connectera pour envoyer les données au serveur).
+\end{itemize}
+
+% --- Remplacer 'hardware_setup.png' par une capture de votre bracelet ou du câblage ---
+\begin{figure}[H]
+\centering
+\framebox[0.8\textwidth]{\rule{0pt}{6cm} \hfill [Insérer photo du bracelet connecté ou câblage matériel] \hfill}
+\caption{Bracelet SmartHealthAlert et disposition des capteurs physiologiques}
+\label{fig:hardware_setup}
+\end{figure}
+
+\section{Inscription et Connexion de l'Encadrant (2FA)}
+Pour accéder à l'application de supervision, vous devez créer un compte sécurisé équipé d'une authentification à double facteur (MFA/TOTP).
+
+\subsection{Inscription}
+\begin{enumerate}
+    \item Lancez l'application mobile et accédez à l'écran d'inscription (\texttt{register.tsx}).
+    \item Remplissez les champs requis (Nom d'utilisateur, Email, Mot de passe et Numéro de téléphone portable).
+    \item À la validation du formulaire, l'application génère et affiche votre **clé secrète TOTP** unique.
+    \item Saisissez cette clé secrète dans votre application d'authentification double facteur favorite (comme Google Authenticator ou Microsoft Authenticator) pour lier le compte.
+\end{enumerate}
+
+\subsection{Connexion sécurisée}
+\begin{enumerate}
+    \item Sur l'écran de connexion (\texttt{login.tsx}), entrez vos identifiants (Email et Mot de passe).
+    \item Vous êtes automatiquement redirigé vers l'écran de validation TOTP (\texttt{totp.tsx}).
+    \item Ouvrez votre application d'authentification sur votre smartphone, récupérez le code de sécurité temporaire à 6 chiffres, saisissez-le et validez pour accéder au tableau de bord.
+\end{enumerate}
+
+% --- Remplacer 'auth_screens.png' par une capture des écrans d'authentification ---
+\begin{figure}[H]
+\centering
+\framebox[0.8\textwidth]{\rule{0pt}{6cm} \hfill [Insérer capture des formulaires d'Inscription, Connexion et TOTP] \hfill}
+\caption{Formulaires mobiles d'inscription, de connexion et de vérification double facteur (TOTP)}
+\label{fig:auth_screens}
+\end{figure}
+
+\section{Création d'un Profil Patient et Réglage des Seuils}
+En tant que soignant connecté, vous devez enrôler les patients sous votre responsabilité :
+\begin{enumerate}
+    \item Rendez-vous sur l'onglet \textbf{Ajouter} (\texttt{add-patient.tsx}) de l'application mobile.
+    \item Saisissez les données d'identification du patient (Nom, Prénom, Date de naissance et Groupe Sanguin).
+    \item Configurez les **Seuils Cliniques Individuels** :
+    \begin{itemize}
+        \item \textbf{Fréquence cardiaque basse} (ex: $50\text{ BPM}$) : En dessous de ce seuil, une alerte de bradycardie est levée.
+        \item \textbf{Fréquence cardiaque haute} (ex: $120\text{ BPM}$) : Au-dessus de ce seuil, une alerte de tachycardie est levée.
+        \item \textbf{Saturation minimale en oxygène} (ex: $92\%$) : En dessous de ce seuil, le patient est considéré en hypoxie.
+    \end{itemize}
+\end{enumerate}
+
+% --- Remplacer 'add_patient_form.png' par une capture du formulaire d'ajout ---
+\begin{figure}[H]
+\centering
+\framebox[0.8\textwidth]{\rule{0pt}{6cm} \hfill [Insérer capture du formulaire d'ajout de patient (add-patient.tsx)] \hfill}
+\caption{Interface de création de patient et de configuration personnalisée des seuils de tolérance}
+\label{fig:add_patient_form}
+\end{figure}
+
+\section{Appairage et Démarrage du Bracelet}
+Pour relier physiquement le bracelet porté par le patient à son dossier électronique en base de données :
+\begin{enumerate}
+    \item Sur la fiche du patient, renseignez le champ **Adresse MAC du bracelet** en saisissant l'identifiant Wi-Fi unique de l'ESP32 (ex: \texttt{30:AE:A4:07:0F:71}).
+    \item Enregistrez le formulaire pour lier le bracelet.
+    \item Alimentez le bracelet en branchant l'ESP32. Après quelques secondes d'initialisation, le voyant de connexion de l'application passera au vert (\textbf{EN LIGNE}).
+\end{enumerate}
+
+% --- Remplacer 'devices_list.png' par une capture de la liste des bracelets ---
+\begin{figure}[H]
+\centering
+\framebox[0.8\textwidth]{\rule{0pt}{6cm} \hfill [Insérer capture de la liste des bracelets/appareils] \hfill}
+\caption{Liste des bracelets connectés provisionnés et état d'activité réseau associé}
+\label{fig:devices_list}
+\end{figure}
+
+\section{Supervision Clinique Temps Réel}
+Une fois le dispositif connecté et actif, vous pouvez surveiller le patient depuis l'onglet **Accueil** (\texttt{index.tsx}) :
+\begin{itemize}
+    \item **Constantes instantanées :** Lecture directe des valeurs de fréquence cardiaque (BPM) et de taux d'oxygène ($SpO_2$). Le rythme cardiaque est accompagné d'un cœur animé dont la pulsation s'adapte à la vitesse réelle des battements du patient.
+    \item **ECG Dynamique :** Un graphique sous forme de courbe temporelle trace l'historique des dernières valeurs mesurées pour observer d'éventuelles fluctuations ou irrégularités du rythme.
+\end{itemize}
+
+% --- Remplacer 'dashboard_live.png' par une capture du dashboard mobile ---
+\begin{figure}[H]
+\centering
+\framebox[0.8\textwidth]{\rule{0pt}{6cm} \hfill [Insérer capture du tableau de bord temps réel (index.tsx)] \hfill}
+\caption{Écran de supervision en temps réel et tracé de constantes vitales}
+\label{fig:dashboard_live}
+\end{figure}
+
+\section{Gestion des Alertes et Historique d'Urgence}
+Si le patient dépasse ses seuils ou est victime d'une chute, le système déclenche une alerte de sécurité.
+
+\subsection{Types d'alertes}
+\begin{itemize}
+    \item \textbf{CHUTE (Critique) :} Détection d'un impact physique violent ($A > 2.5g$) suivi d'une phase d'immobilité.
+    \item \textbf{SOS (Critique) :} Le patient a appuyé manuellement sur le bouton d'urgence du bracelet.
+    \item \textbf{HYPOXIE (Critique) :} Le taux de saturation descend sous le seuil d'alerte (ex: $90\%$).
+    \item \textbf{TACHYCARDIE / BRADYCARDIE (Avertissement) :} Rythme cardiaque hors plage de sécurité.
+    \item \textbf{DECONNEXION (Avertissement) :} Perte de signal du bracelet depuis plus de 30 secondes.
+\end{itemize}
+
+\subsection{Prise en charge}
+Toutes les alertes sont répertoriées en temps réel dans l'onglet **Alertes** (\texttt{alerts.tsx}). L'encadrant peut cliquer sur « Voir détails » et mettre à jour le statut de l'incident pour indiquer sa prise en charge : \textbf{LEVÉE} (non vue), \textbf{EN COURS} (soignant en intervention), ou \textbf{RÉSOLUE} (incident clôturé).
+
+% --- Remplacer 'alerts_screen.png' par une capture de l'onglet alertes ---
+\begin{figure}[H]
+\centering
+\framebox[0.8\textwidth]{\rule{0pt}{6cm} \hfill [Insérer capture du journal des alertes (alerts.tsx)] \hfill}
+\caption{Journal de réception, de traitement et d'historisation des alertes critiques}
+\label{fig:alerts_screen}
+\end{figure}
+
+\end{document}

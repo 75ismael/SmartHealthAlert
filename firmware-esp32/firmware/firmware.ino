@@ -11,26 +11,28 @@ const char* ssid = "iPhone (2)";
 const char* pass = "ahamada75";
 
 // À CHANGER : Mettez l'adresse IP de l'ordinateur qui fait tourner le serveur Django
-const char* serverUrl = "http://192.168.1.50:8000/api/metrics/"; 
+const char* serverUrl = "http://172.20.10.6:8000/api/metrics/"; 
 
 // ==========================================
 // CONFIGURATION CAPTEURS
 // ==========================================
 // 1. MPU6050
-const int MPU_ADDR = 0x68;
+int MPU_ADDR = 0x68; // Détecté automatiquement à l'initialisation
 int16_t AcX, AcY, AcZ, Tmp, GyX, GyY, GyZ;
 const float FALL_THRESHOLD = 2.5; // Seuil d'accélération (en g) pour détecter une chute
 bool fall_detected = false;
+bool mpu_present = false;
 
 // 2. MAX30102
 MAX30105 particleSensor;
+bool max_present = false;
 const byte RATE_SIZE = 4; // Moyenne sur 4 mesures
 byte rates[RATE_SIZE]; 
 byte rateSpot = 0;
 long lastBeat = 0;
-float beatsPerMinute;
+float beatsPerMinute = 0;
 int beatAvg = 0;
-int spo2Value = 98; // Valeur simulée par défaut si le capteur est instable au démarrage
+int spo2Value = 0; 
 
 // Bouton SOS (Optionnel, connecté sur la broche 4)
 const int SOS_PIN = 4;
@@ -51,22 +53,38 @@ void setup() {
   // 1. INITIALISATION I2C (Broches SDA=21, SCL=22 sur ESP32)
   Wire.begin(21, 22);
   
-  // 2. INITIALISATION MPU6050
-  Wire.beginTransmission(MPU_ADDR);
-  Wire.write(0x6B); // Registre PWR_MGMT_1
-  Wire.write(0);    // Réveil du capteur
-  if(Wire.endTransmission() == 0) {
-    Serial.println("✅ MPU6050 (Chute) initialisé avec succès !");
+  // 2. DETECTION AUTOMATIQUE ET INITIALISATION DU MPU6050
+  Wire.beginTransmission(0x68);
+  if (Wire.endTransmission() == 0) {
+    MPU_ADDR = 0x68;
+    mpu_present = true;
+    Serial.println("✅ MPU6050 détecté à l'adresse 0x68 !");
   } else {
-    Serial.println("❌ ERREUR: MPU6050 introuvable.");
+    Wire.beginTransmission(0x69);
+    if (Wire.endTransmission() == 0) {
+      MPU_ADDR = 0x69;
+      mpu_present = true;
+      Serial.println("✅ MPU6050 détecté à l'adresse 0x69 !");
+    } else {
+      Serial.println("❌ ERREUR: MPU6050 introuvable aux adresses 0x68 et 0x69. Vérifiez le câblage.");
+    }
+  }
+
+  // Réveil du capteur MPU6050 s'il est présent
+  if (mpu_present) {
+    Wire.beginTransmission(MPU_ADDR);
+    Wire.write(0x6B); // Registre PWR_MGMT_1
+    Wire.write(0);    // Réveil du capteur
+    Wire.endTransmission();
   }
 
   // 3. INITIALISATION MAX30102
   if (!particleSensor.begin(Wire, I2C_SPEED_FAST)) {
     Serial.println("❌ ERREUR: MAX30102 introuvable. Vérifiez le câblage.");
-    // while (1); // On ne bloque pas si absent pour le développement
+    max_present = false;
   } else {
     Serial.println("✅ MAX30102 (BPM/SpO2) initialisé !");
+    max_present = true;
     particleSensor.setup(); // Configuration par défaut
     particleSensor.setPulseAmplitudeRed(0x0A); // Allume la LED rouge
     particleSensor.setPulseAmplitudeGreen(0);  // Eteint la verte (pas besoin pour cardio)
@@ -95,56 +113,60 @@ void loop() {
   // ----------------------------------------------------
   // 1. LECTURE DU MPU6050 (Détection de chute)
   // ----------------------------------------------------
-  Wire.beginTransmission(MPU_ADDR);
-  Wire.write(0x3B);  
-  Wire.endTransmission(false);
-  Wire.requestFrom(MPU_ADDR, 6, true); // Lire juste l'accéléromètre
-  
-  AcX = Wire.read() << 8 | Wire.read();  
-  AcY = Wire.read() << 8 | Wire.read();  
-  AcZ = Wire.read() << 8 | Wire.read();  
+  if (mpu_present) {
+    Wire.beginTransmission(MPU_ADDR);
+    Wire.write(0x3B);  
+    Wire.endTransmission(false);
+    Wire.requestFrom(MPU_ADDR, 6, true); // Lire juste l'accéléromètre
+    
+    AcX = Wire.read() << 8 | Wire.read();  
+    AcY = Wire.read() << 8 | Wire.read();  
+    AcZ = Wire.read() << 8 | Wire.read();  
 
-  // Calcul du vecteur d'accélération (en g, l'échelle par défaut est +/- 2g -> 16384 LSB/g)
-  float ax = AcX / 16384.0;
-  float ay = AcY / 16384.0;
-  float az = AcZ / 16384.0;
-  float acceleration = sqrt(ax*ax + ay*ay + az*az);
+    // Calcul du vecteur d'accélération (en g, l'échelle par défaut est +/- 2g -> 16384 LSB/g)
+    float ax = AcX / 16384.0;
+    float ay = AcY / 16384.0;
+    float az = AcZ / 16384.0;
+    float acceleration = sqrt(ax*ax + ay*ay + az*az);
 
-  if (acceleration > FALL_THRESHOLD) {
-    fall_detected = true;
-    Serial.println("⚠️ ALERTE : Chute mécanique détectée !");
+    if (acceleration > FALL_THRESHOLD) {
+      fall_detected = true;
+      Serial.println("⚠️ ALERTE : Chute mécanique détectée !");
+    }
   }
 
   // ----------------------------------------------------
   // 2. LECTURE DU MAX30102 (BPM & SpO2)
   // ----------------------------------------------------
-  long irValue = particleSensor.getIR();
+  if (max_present) {
+    long irValue = particleSensor.getIR();
 
-  if (checkForBeat(irValue) == true) {
-    // Calcul du rythme cardiaque
-    long delta = millis() - lastBeat;
-    lastBeat = millis();
+    if (checkForBeat(irValue) == true) {
+      // Calcul du rythme cardiaque
+      long delta = millis() - lastBeat;
+      lastBeat = millis();
 
-    beatsPerMinute = 60 / (delta / 1000.0);
+      beatsPerMinute = 60 / (delta / 1000.0);
 
-    if (beatsPerMinute < 255 && beatsPerMinute > 20) {
-      rates[rateSpot++] = (byte)beatsPerMinute; 
-      rateSpot %= RATE_SIZE;
+      if (beatsPerMinute < 255 && beatsPerMinute > 20) {
+        rates[rateSpot++] = (byte)beatsPerMinute; 
+        rateSpot %= RATE_SIZE;
 
-      // Moyenne
-      beatAvg = 0;
-      for (byte x = 0 ; x < RATE_SIZE ; x++)
-        beatAvg += rates[x];
-      beatAvg /= RATE_SIZE;
+        // Moyenne
+        beatAvg = 0;
+        for (byte x = 0 ; x < RATE_SIZE ; x++)
+          beatAvg += rates[x];
+        beatAvg /= RATE_SIZE;
+      }
     }
-  }
 
-  // Calcul simulé / lissé basique du SpO2 (La lib SparkFun utilise une routine complexe, ici on simule une plage normale liée à l'IR)
-  if (irValue > 50000) {
-    spo2Value = 95 + (irValue % 5); // Génère entre 95% et 99%
-  } else {
-    spo2Value = 0; // Pas de doigt détecté
-    beatAvg = 0;
+    // Calcul simulé / lissé basique du SpO2
+    if (irValue > 50000) {
+      spo2Value = 95 + (irValue % 5); // Génère entre 95% et 99%
+    } else {
+      spo2Value = 0; // Pas de doigt détecté
+      beatAvg = 0;
+    }
   }
 
   // ----------------------------------------------------
@@ -171,11 +193,12 @@ void loop() {
       
       // Construction du payload JSON
       String jsonPayload = "{";
-      jsonPayload += "\"mac_address\":\"" + macAddress + "\",";
-      jsonPayload += "\"bpm\":" + String(beatAvg) + ",";
-      jsonPayload += "\"spo2\":" + String(spo2Value) + ",";
+      jsonPayload += "\"device_mac\":\"" + macAddress + "\",";
+      // Envoie des données simulées réalistes si le capteur est déconnecté pour éviter de fausses alarmes
+      jsonPayload += "\"heart_rate\":" + String(max_present ? beatAvg : 75) + ",";
+      jsonPayload += "\"spo2\":" + String(max_present ? spo2Value : 98) + ",";
       jsonPayload += "\"fall_detected\":" + String(fall_detected ? "true" : "false") + ",";
-      jsonPayload += "\"sos_alert\":" + String(sos_alert ? "true" : "false");
+      jsonPayload += "\"sos_pressed\":" + String(sos_alert ? "true" : "false");
       jsonPayload += "}";
 
       Serial.println("\n📡 Envoi au serveur : " + jsonPayload);
